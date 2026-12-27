@@ -199,7 +199,16 @@
     }
     .summary-table th:first-child, .summary-table td:first-child { text-align: left; }
     .summary-table tbody tr { cursor: pointer; }
-    .summary-table tbody tr:hover td, .summary-table tbody tr.active td { background: var(--sage-light); }
+    .summary-table td.summary-cell { cursor: pointer; }
+    .summary-table tbody tr:hover td { background: var(--sage-light); }
+    .summary-table td.summary-name:hover { text-decoration: underline; }
+    .summary-table tbody tr.active td { background: var(--sage-light); }
+    .summary-table td.cell-active {
+      background: #d7e3cf;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+    .summary-table tbody tr:hover td.cell-active { background: #c9d9be; }
 
     .add-panel, .edit-panel {
       background: white;
@@ -271,6 +280,15 @@
       font-family: var(--font);
     }
     .filter-tab.active { background: var(--sage); color: white; border-color: var(--sage); }
+    .group-filter {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: var(--font);
+      background: white;
+      outline: none;
+    }
     .search-wrap { margin-left: auto; }
     .search-input {
       padding: 7px 12px;
@@ -282,6 +300,41 @@
       width: 200px;
       background: var(--gray-light);
     }
+
+    .filter-bar {
+      display: none;
+      background: white;
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filter-bar.visible { display: flex; }
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px 4px 10px;
+      border-radius: 999px;
+      background: var(--sage-light);
+      color: var(--sage);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .filter-chip button {
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 0 2px;
+    }
+    .filter-chip button:hover { color: var(--text); }
+    .filter-count { font-size: 13px; color: var(--text-soft); margin-left: auto; }
 
     .table-wrap {
       background: white;
@@ -523,7 +576,7 @@
           </div>
           <div class="form-group">
             <label>Grupo</label>
-            <input type="text" id="add-group" placeholder="Sara's Friends">
+            <select id="add-group" onchange="syncSideFromGroup('add-group', 'add-side')"></select>
           </div>
           <div class="form-group">
             <label>Teléfono</label>
@@ -552,12 +605,21 @@
         <button class="filter-tab" data-f="pending" onclick="setFilter('pending', this)">Pendientes</button>
         <button class="filter-tab" data-f="not-sent" onclick="setFilter('not-sent', this)">No enviados</button>
       </div>
+      <select id="group-filter" class="group-filter" onchange="onGroupFilterSelect()">
+        <option value="">Filtrar por grupo…</option>
+      </select>
       <div class="search-wrap">
-        <input type="search" class="search-input" id="search" placeholder="Buscar..." oninput="renderTable()">
+        <input type="search" class="search-input" id="search" placeholder="Buscar..." oninput="renderFilterBar(); renderTable()">
       </div>
     </div>
 
-    <div class="table-wrap">
+    <div class="filter-bar" id="filter-bar">
+      <div id="filter-chips"></div>
+      <button class="btn" type="button" onclick="clearAllFilters()">Limpiar todo</button>
+      <span class="filter-count" id="filter-count"></span>
+    </div>
+
+    <div class="table-wrap" id="guest-table">
       <div class="table-meta">
         <span id="table-count">Cargando...</span>
         <span id="table-time" style="font-size:11px;"></span>
@@ -589,7 +651,7 @@
       </div>
       <div class="form-group">
         <label>Grupo</label>
-        <input type="text" id="edit-group">
+        <select id="edit-group" onchange="syncSideFromGroup('edit-group', 'edit-side')"></select>
       </div>
       <div class="form-group">
         <label>Teléfono</label>
@@ -625,10 +687,25 @@
   const SESSION_KEY = 'sm_admin_session';
 
   const SIDE_LABELS = { sara: 'Sara', mauricio: 'Mauricio', ambos: 'Ambos', '': 'Sin lado' };
+  const CANONICAL_GROUPS = [
+    { name: 'Amigos Ambos', side: 'ambos' },
+    { name: 'Amigos Mauricio', side: 'mauricio' },
+    { name: 'Amigos Sara', side: 'sara' },
+    { name: 'Familia Sara', side: 'sara' },
+    { name: 'Familia Mauricio', side: 'mauricio' },
+  ];
+  const CANONICAL_GROUP_NAMES = CANONICAL_GROUPS.map(g => g.name);
+  const GROUP_TO_SIDE = Object.fromEntries(CANONICAL_GROUPS.map(g => [g.name, g.side]));
+  const CHICOS_KEY = 'Chicos';
+  const UNGROUPED_KEY = 'Sin grupo';
+  const STATUS_LABELS = { confirmed: 'Confirmados', declined: 'No van', pending: 'Pendientes' };
 
   let guests = [];
   let currentFilter = 'all';
-  let summaryFilter = null;
+  let groupFilters = new Set();
+  let sideFilters = new Set();
+  let statusFilters = new Set();
+  let notSentOnly = false;
   let newIds = new Set();
   let session = null;
 
@@ -641,7 +718,7 @@
   const MOCK_GUESTS = [
     {
       id: 'g1', token: '11111111-1111-1111-1111-111111111111', name: 'Alex & Adam',
-      group_name: "Sara's Family", side: 'sara', email: 'alex@example.com', phone: '3035550100',
+      group_name: 'Familia Sara', side: 'sara', email: 'alex@example.com', phone: '3035550100',
       is_attending: true, notes: 'Alex: steak', arrival_day: '2027-03-24', link_sent_at: '2026-09-01T00:00:00Z',
       invitation_people: [
         { id: 'p1', full_name: 'Alex', is_primary: true, attending: true, is_child: false, sort_order: 0 },
@@ -650,7 +727,7 @@
     },
     {
       id: 'g2', token: '22222222-2222-2222-2222-222222222222', name: 'Cale & Michelle',
-      group_name: "Sara's Family", side: 'sara', email: '', phone: '',
+      group_name: 'Familia Sara', side: 'sara', email: '', phone: '',
       is_attending: true, notes: 'Hijos: Rorey, Declan', arrival_day: null, link_sent_at: null,
       invitation_people: [
         { id: 'p3', full_name: 'Cale', is_primary: true, attending: true, is_child: false, sort_order: 0 },
@@ -661,7 +738,7 @@
     },
     {
       id: 'g3', token: '33333333-3333-3333-3333-333333333333', name: 'Lucas & Keren',
-      group_name: 'Amigos Mau', side: 'mauricio', email: '', phone: '',
+      group_name: 'Amigos Mauricio', side: 'mauricio', email: '', phone: '',
       is_attending: false, notes: '', arrival_day: null, link_sent_at: '2026-09-01T00:00:00Z',
       invitation_people: [
         { id: 'p7', full_name: 'Lucas', is_primary: true, attending: false, is_child: false, sort_order: 0 },
@@ -670,11 +747,29 @@
     },
     {
       id: 'g4', token: '44444444-4444-4444-4444-444444444444', name: 'Beto & Flor',
-      group_name: 'Amigos de ambos', side: 'ambos', email: '', phone: '',
+      group_name: 'Amigos Ambos', side: 'ambos', email: '', phone: '',
       is_attending: null, notes: '', arrival_day: null, link_sent_at: '2026-09-01T00:00:00Z',
       invitation_people: [
         { id: 'p9', full_name: 'Beto', is_primary: true, attending: null, is_child: false, sort_order: 0 },
         { id: 'p10', full_name: 'Flor', is_primary: false, attending: null, is_child: false, sort_order: 1 },
+      ],
+    },
+    {
+      id: 'g5', token: '55555555-5555-5555-5555-555555555555', name: 'Janina Martinez',
+      group_name: 'Amigos Sara', side: 'sara', email: '', phone: '',
+      is_attending: true, notes: '', arrival_day: null, link_sent_at: null,
+      invitation_people: [
+        { id: 'p11', full_name: 'Janina Martinez', is_primary: true, attending: true, is_child: false, sort_order: 0 },
+      ],
+    },
+    {
+      id: 'g6', token: '66666666-6666-6666-6666-666666666666', name: 'Enrique Pedro & Flavia',
+      group_name: 'Familia Mauricio', side: 'mauricio', email: '', phone: '',
+      is_attending: null, notes: '', arrival_day: null, link_sent_at: null,
+      invitation_people: [
+        { id: 'p12', full_name: 'Enrique Pedro', is_primary: true, attending: null, is_child: false, sort_order: 0 },
+        { id: 'p13', full_name: 'Flavia', is_primary: false, attending: true, is_child: false, sort_order: 1 },
+        { id: 'p14', full_name: 'Nina', is_primary: false, attending: false, is_child: true, sort_order: 2 },
       ],
     },
   ];
@@ -841,16 +936,92 @@
     return text ? JSON.parse(text) : null;
   }
 
-  function countPeople(list) {
+  function emptyCounts() {
+    return { total: 0, confirmed: 0, declined: 0, pending: 0 };
+  }
+
+  function addPersonCount(acc, p) {
+    acc.total += 1;
+    if (p.attending === true) acc.confirmed += 1;
+    else if (p.attending === false) acc.declined += 1;
+    else acc.pending += 1;
+    return acc;
+  }
+
+  function countPeople(list, predicate) {
     return list.reduce((acc, g) => {
       peopleOf(g).forEach(p => {
-        acc.total += 1;
-        if (p.attending === true) acc.confirmed += 1;
-        else if (p.attending === false) acc.declined += 1;
-        else acc.pending += 1;
+        if (!predicate || predicate(p)) addPersonCount(acc, p);
       });
       return acc;
-    }, { total: 0, confirmed: 0, declined: 0, pending: 0 });
+    }, emptyCounts());
+  }
+
+  function isAdult(p) { return !p.is_child; }
+  function isChild(p) { return !!p.is_child; }
+
+  function childrenOf(g) {
+    return peopleOf(g).filter(isChild);
+  }
+
+  function invitationHasChildren(g) {
+    return childrenOf(g).length > 0;
+  }
+
+  function groupKeyOf(g) {
+    return g.group_name || UNGROUPED_KEY;
+  }
+
+  function unexpectedGroupNames() {
+    const names = new Set();
+    guests.forEach(g => {
+      const name = g.group_name;
+      if (name && !CANONICAL_GROUP_NAMES.includes(name)) names.add(name);
+    });
+    return [...names].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  function fillGroupSelect(selectId, selected) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    const extra = [];
+    if (selected && !CANONICAL_GROUP_NAMES.includes(selected)) extra.push(selected);
+    unexpectedGroupNames().forEach(name => {
+      if (!extra.includes(name) && name !== selected) extra.push(name);
+    });
+    const options = ['<option value="">Sin grupo</option>']
+      .concat(CANONICAL_GROUP_NAMES.map(name =>
+        `<option value="${escHtml(name)}">${escHtml(name)}</option>`
+      ))
+      .concat(extra.map(name =>
+        `<option value="${escHtml(name)}">${escHtml(name)}</option>`
+      ));
+    select.innerHTML = options.join('');
+    select.value = selected || '';
+  }
+
+  function fillGroupFilterSelect() {
+    const select = document.getElementById('group-filter');
+    if (!select) return;
+    const options = ['<option value="">Filtrar por grupo…</option>']
+      .concat(CANONICAL_GROUP_NAMES.map(name =>
+        `<option value="${escHtml(name)}">${escHtml(name)}</option>`
+      ))
+      .concat(unexpectedGroupNames().map(name =>
+        `<option value="${escHtml(name)}">${escHtml(name)}</option>`
+      ));
+    if (guests.some(g => !g.group_name)) {
+      options.push(`<option value="${escHtml(UNGROUPED_KEY)}">${escHtml(UNGROUPED_KEY)}</option>`);
+    }
+    options.push(`<option value="${escHtml(CHICOS_KEY)}">${escHtml(CHICOS_KEY)}</option>`);
+    select.innerHTML = options.join('');
+    select.value = '';
+  }
+
+  function syncSideFromGroup(groupSelectId, sideSelectId) {
+    const group = document.getElementById(groupSelectId).value;
+    const side = GROUP_TO_SIDE[group];
+    if (side) document.getElementById(sideSelectId).value = side;
   }
 
   function updateStats() {
@@ -882,21 +1053,68 @@
     return [...map.entries()].map(([key, list]) => {
       const people = countPeople(list);
       return { key, invitations: list.length, ...people };
-    }).sort((a, b) => String(a.key).localeCompare(String(b.key), 'es'));
+    });
+  }
+
+  function summarizeGroups() {
+    const rows = CANONICAL_GROUP_NAMES.map(name => {
+      const list = guests.filter(g => g.group_name === name);
+      return { key: name, invitations: list.length, ...countPeople(list, isAdult) };
+    });
+    unexpectedGroupNames().forEach(name => {
+      const list = guests.filter(g => g.group_name === name);
+      rows.push({ key: name, invitations: list.length, ...countPeople(list, isAdult) });
+    });
+    const ungrouped = guests.filter(g => !g.group_name);
+    if (ungrouped.length) {
+      rows.push({ key: UNGROUPED_KEY, invitations: ungrouped.length, ...countPeople(ungrouped, isAdult) });
+    }
+    const childInvites = guests.filter(invitationHasChildren);
+    rows.push({
+      key: CHICOS_KEY,
+      invitations: childInvites.length,
+      ...countPeople(guests, isChild),
+    });
+    return rows;
+  }
+
+  function summarizeSides() {
+    const order = ['sara', 'mauricio', 'ambos', ''];
+    const rows = summarizeBy(g => g.side || '');
+    return rows.sort((a, b) => {
+      const ai = order.indexOf(a.key);
+      const bi = order.indexOf(b.key);
+      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+    });
+  }
+
+  function isSummaryRowActive(kind, key) {
+    if (kind === 'side') return sideFilters.has(key);
+    return groupFilters.has(key);
+  }
+
+  function isSummaryStatusActive(kind, key, status) {
+    return isSummaryRowActive(kind, key) && statusFilters.has(status);
   }
 
   function renderSummaryTable(rows, kind) {
-    const body = rows.map(r => `
-      <tr class="${summaryFilter?.kind === kind && summaryFilter?.key === r.key ? 'active' : ''}"
-          data-kind="${escHtml(kind)}" data-key="${escHtml(r.key)}"
-          onclick="setSummaryFilter(this.dataset.kind, this.dataset.key)">
-        <td>${escHtml(kind === 'side' ? (SIDE_LABELS[r.key] || r.key) : r.key)}</td>
-        <td>${r.invitations}</td>
-        <td>${r.total}</td>
-        <td>${r.confirmed}</td>
-        <td>${r.declined}</td>
-        <td>${r.pending}</td>
-      </tr>`).join('');
+    const body = rows.map(r => {
+      const rowActive = isSummaryRowActive(kind, r.key);
+      const label = kind === 'side' ? (SIDE_LABELS[r.key] || r.key || 'Sin lado') : r.key;
+      const cell = (status, value, extraClass) => {
+        const active = status === 'all' ? rowActive && statusFilters.size === 0 : isSummaryStatusActive(kind, r.key, status);
+        return `<td class="summary-cell ${extraClass || ''} ${active ? 'cell-active' : ''}"
+          data-kind="${escHtml(kind)}" data-key="${escHtml(r.key)}" data-status="${status}">${value}</td>`;
+      };
+      return `<tr class="${rowActive ? 'active' : ''}">
+        ${cell('all', escHtml(label), 'summary-name')}
+        ${cell('all', r.invitations)}
+        ${cell('all', r.total)}
+        ${cell('confirmed', r.confirmed)}
+        ${cell('declined', r.declined)}
+        ${cell('pending', r.pending)}
+      </tr>`;
+    }).join('');
     return `<table class="summary-table">
       <thead><tr><th>${kind === 'side' ? 'Lado' : 'Grupo'}</th><th>Inv.</th><th>Personas</th><th>Conf.</th><th>No van</th><th>Pend.</th></tr></thead>
       <tbody>${body}</tbody>
@@ -904,27 +1122,150 @@
   }
 
   function renderSummaries() {
-    const sides = summarizeBy(g => g.side || '');
-    const groups = summarizeBy(g => g.group_name || 'Sin grupo');
-    document.getElementById('side-summary').innerHTML = renderSummaryTable(sides, 'side');
-    document.getElementById('group-summary').innerHTML = renderSummaryTable(groups, 'group');
+    document.getElementById('side-summary').innerHTML = renderSummaryTable(summarizeSides(), 'side');
+    document.getElementById('group-summary').innerHTML = renderSummaryTable(summarizeGroups(), 'group');
+    fillGroupFilterSelect();
+    fillGroupSelect('add-group', document.getElementById('add-group').value);
   }
 
-  function setSummaryFilter(kind, key) {
-    if (summaryFilter && summaryFilter.kind === kind && summaryFilter.key === key) summaryFilter = null;
-    else summaryFilter = { kind, key };
+  function toggleSetValue(set, value) {
+    if (set.has(value)) set.delete(value);
+    else set.add(value);
+  }
+
+  function onSummaryCell(kind, key, status) {
+    const targetSet = kind === 'side' ? sideFilters : groupFilters;
+    if (status === 'all') {
+      toggleSetValue(targetSet, key);
+    } else {
+      const cellActive = targetSet.has(key) && statusFilters.has(status);
+      if (cellActive) {
+        statusFilters.delete(status);
+      } else {
+        targetSet.add(key);
+        statusFilters.add(status);
+      }
+    }
+    currentFilter = statusFilters.size || notSentOnly ? currentFilter : 'all';
+    syncFilterTabs();
     renderSummaries();
+    renderFilterBar();
+    renderTable();
+    scrollGuestListIntoView();
+  }
+
+  function onGroupFilterSelect() {
+    const select = document.getElementById('group-filter');
+    const value = select.value;
+    if (!value) return;
+    toggleSetValue(groupFilters, value);
+    select.value = '';
+    renderSummaries();
+    renderFilterBar();
+    renderTable();
+    scrollGuestListIntoView();
+  }
+
+  function scrollGuestListIntoView() {
+    const el = document.getElementById('guest-table');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderFilterBar() {
+    const bar = document.getElementById('filter-bar');
+    const chips = [];
+    [...sideFilters].forEach(key => {
+      chips.push({ kind: 'side', key, label: `Lado: ${SIDE_LABELS[key] || key || 'Sin lado'}` });
+    });
+    [...groupFilters].forEach(key => {
+      chips.push({ kind: 'group', key, label: key });
+    });
+    [...statusFilters].forEach(key => {
+      chips.push({ kind: 'status', key, label: STATUS_LABELS[key] || key });
+    });
+    if (notSentOnly) chips.push({ kind: 'not-sent', key: 'not-sent', label: 'No enviados' });
+    const q = (document.getElementById('search').value || '').trim();
+    if (q) chips.push({ kind: 'search', key: q, label: `Buscar: ${q}` });
+
+    const filtered = getFiltered();
+    const people = countPeople(filtered);
+    document.getElementById('filter-chips').innerHTML = chips.map(chip => `
+      <span class="filter-chip">${escHtml(chip.label)}
+        <button type="button" title="Quitar filtro" data-kind="${escHtml(chip.kind)}" data-key="${escHtml(chip.key)}"
+          onclick="removeFilterChip(this.dataset.kind, this.dataset.key)">×</button>
+      </span>`).join('');
+    document.getElementById('filter-count').textContent =
+      `${invitationLabel(filtered.length)} · ${people.total} persona${people.total !== 1 ? 's' : ''}`;
+    bar.classList.toggle('visible', chips.length > 0);
+  }
+
+  function removeFilterChip(kind, key) {
+    if (kind === 'side') sideFilters.delete(key);
+    else if (kind === 'group') groupFilters.delete(key);
+    else if (kind === 'status') statusFilters.delete(key);
+    else if (kind === 'not-sent') notSentOnly = false;
+    else if (kind === 'search') document.getElementById('search').value = '';
+    syncFilterTabs();
+    renderSummaries();
+    renderFilterBar();
     renderTable();
   }
 
-  function setFilter(filter, btn) {
+  function clearAllFilters() {
+    groupFilters.clear();
+    sideFilters.clear();
+    statusFilters.clear();
+    notSentOnly = false;
+    currentFilter = 'all';
+    document.getElementById('search').value = '';
+    syncFilterTabs();
+    renderSummaries();
+    renderFilterBar();
+    renderTable();
+  }
+
+  function syncFilterTabs() {
+    document.querySelectorAll('.filter-tab').forEach(btn => {
+      const f = btn.dataset.f;
+      let active = false;
+      if (f === 'all') active = statusFilters.size === 0 && !notSentOnly;
+      else if (f === 'not-sent') active = notSentOnly;
+      else active = statusFilters.has(f);
+      btn.classList.toggle('active', active);
+    });
+  }
+
+  function setFilter(filter) {
+    if (filter === 'all') {
+      statusFilters.clear();
+      notSentOnly = false;
+    } else if (filter === 'not-sent') {
+      notSentOnly = !notSentOnly;
+    } else {
+      toggleSetValue(statusFilters, filter);
+    }
     currentFilter = filter;
-    document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
+    syncFilterTabs();
+    renderSummaries();
+    renderFilterBar();
     renderTable();
   }
   function setFilterById(filter) {
-    setFilter(filter, document.querySelector(`.filter-tab[data-f="${filter}"]`));
+    setFilter(filter);
+  }
+
+  function invitationMatchesGroupFilter(g) {
+    if (!groupFilters.size) return true;
+    return [...groupFilters].some(key => {
+      if (key === CHICOS_KEY) return invitationHasChildren(g);
+      return groupKeyOf(g) === key;
+    });
+  }
+
+  function invitationMatchesStatus(g, status) {
+    const current = invitationStatus(g);
+    if (status === 'confirmed') return current === 'confirmed' || current === 'mixed';
+    return current === status;
   }
 
   function getFiltered() {
@@ -937,16 +1278,10 @@
         (g.email || '').toLowerCase().includes(q) ||
         (g.group_name || '').toLowerCase().includes(q) ||
         peopleText.includes(q);
-      const status = invitationStatus(g);
-      let matchF = true;
-      if (currentFilter === 'confirmed') matchF = status === 'confirmed' || status === 'mixed';
-      else if (currentFilter === 'declined') matchF = status === 'declined';
-      else if (currentFilter === 'pending') matchF = status === 'pending';
-      else if (currentFilter === 'not-sent') matchF = !g.link_sent_at;
-      let matchS = true;
-      if (summaryFilter?.kind === 'side') matchS = (g.side || '') === summaryFilter.key;
-      if (summaryFilter?.kind === 'group') matchS = (g.group_name || 'Sin grupo') === summaryFilter.key;
-      return matchQ && matchF && matchS;
+      const matchStatus = !statusFilters.size || [...statusFilters].some(status => invitationMatchesStatus(g, status));
+      const matchSent = !notSentOnly || !g.link_sent_at;
+      const matchSide = !sideFilters.size || sideFilters.has(g.side || '');
+      return matchQ && matchStatus && matchSent && matchSide && invitationMatchesGroupFilter(g);
     });
   }
 
@@ -959,6 +1294,7 @@
 
   function renderTable() {
     const list = getFiltered();
+    renderFilterBar();
     document.getElementById('table-count').textContent = invitationLabel(list.length);
     if (!list.length) {
       document.getElementById('table-body').innerHTML = '<div class="empty-state">No hay invitados con este filtro.</div>';
@@ -1146,7 +1482,7 @@
       if (isLocalMock()) {
         newGuest = {
           id: `g-${Date.now()}`, token: crypto.randomUUID(), name,
-          group_name: document.getElementById('add-group').value.trim() || null,
+          group_name: document.getElementById('add-group').value || null,
           side: document.getElementById('add-side').value || null,
           phone: document.getElementById('add-phone').value.trim() || null,
           email: document.getElementById('add-email').value.trim() || null,
@@ -1158,7 +1494,7 @@
           headers: { Prefer: 'return=representation' },
           body: JSON.stringify({
             name,
-            group_name: document.getElementById('add-group').value.trim() || null,
+            group_name: document.getElementById('add-group').value || null,
             side: document.getElementById('add-side').value || null,
             phone: document.getElementById('add-phone').value.trim() || null,
             email: document.getElementById('add-email').value.trim() || null,
@@ -1174,8 +1510,9 @@
       renderSummaries();
       renderTable();
       document.getElementById('add-status').textContent = 'Invitación creada.';
-      ['add-name','add-group','add-phone','add-email'].forEach(id => document.getElementById(id).value = '');
+      ['add-name','add-phone','add-email'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('add-side').value = '';
+      fillGroupSelect('add-group', '');
       document.getElementById('add-people').innerHTML = '';
       addPersonRow('add-people');
     } catch (err) {
@@ -1191,7 +1528,7 @@
     document.getElementById('edit-id').value = g.id;
     document.getElementById('edit-name').value = g.name || '';
     document.getElementById('edit-side').value = g.side || '';
-    document.getElementById('edit-group').value = g.group_name || '';
+    fillGroupSelect('edit-group', g.group_name || '');
     document.getElementById('edit-phone').value = g.phone || '';
     document.getElementById('edit-email').value = g.email || '';
     document.getElementById('edit-arrival').value = g.arrival_day || '';
@@ -1215,7 +1552,7 @@
     const data = {
       name: document.getElementById('edit-name').value.trim(),
       side: document.getElementById('edit-side').value || null,
-      group_name: document.getElementById('edit-group').value.trim() || null,
+      group_name: document.getElementById('edit-group').value || null,
       phone: document.getElementById('edit-phone').value.trim() || null,
       email: document.getElementById('edit-email').value.trim() || null,
       arrival_day: document.getElementById('edit-arrival').value || null,
@@ -1326,7 +1663,20 @@
     URL.revokeObjectURL(a.href);
   }
 
+  function bindSummaryClicks(containerId) {
+    document.getElementById(containerId).addEventListener('click', e => {
+      const cell = e.target.closest('.summary-cell');
+      if (!cell) return;
+      onSummaryCell(cell.dataset.kind, cell.dataset.key, cell.dataset.status);
+    });
+  }
+
   (async function boot() {
+    fillGroupSelect('add-group', '');
+    fillGroupSelect('edit-group', '');
+    fillGroupFilterSelect();
+    bindSummaryClicks('side-summary');
+    bindSummaryClicks('group-summary');
     if (isLocalMock()) {
       saveSession({ email: 'mock@local', access_token: 'mock' });
       showApp();
