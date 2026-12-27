@@ -250,9 +250,13 @@
     .people-editor { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
     .people-editor-row {
       display: grid;
-      grid-template-columns: 1.6fr 110px 90px 80px 36px;
+      grid-template-columns: 1.6fr 110px 118px 90px 36px;
       gap: 8px;
       align-items: center;
+    }
+    .people-editor-row label {
+      white-space: nowrap;
+      font-size: 12px;
     }
     .people-editor input[type="text"], .people-editor select {
       padding: 8px 10px;
@@ -486,7 +490,7 @@
       padding: 20px;
     }
     .modal .form-grid { grid-template-columns: repeat(2, 1fr); }
-    .modal .people-editor-row { grid-template-columns: 1.6fr 120px 90px 100px 36px; }
+    .modal .people-editor-row { grid-template-columns: 1.6fr 120px 118px 100px 36px; }
     .form-error { color: var(--red); font-size: 13px; min-height: 18px; }
     .modal h3 { margin-bottom: 12px; }
 
