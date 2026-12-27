@@ -254,6 +254,15 @@
       gap: 8px;
       align-items: center;
     }
+    .people-editor input[type="text"], .people-editor select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: var(--font);
+      outline: none;
+      background: white;
+    }
     .add-actions { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     #add-status, #edit-status { font-size: 13px; color: var(--text-soft); }
 
@@ -1262,10 +1271,26 @@
     });
   }
 
-  function invitationMatchesStatus(g, status) {
-    const current = invitationStatus(g);
-    if (status === 'confirmed') return current === 'confirmed' || current === 'mixed';
-    return current === status;
+  function personMatchesStatus(p, status) {
+    if (status === 'confirmed') return p.attending === true;
+    if (status === 'declined') return p.attending === false;
+    return p.attending == null;
+  }
+
+  function peopleMatchingActiveStatuses(people) {
+    if (!statusFilters.size) return true;
+    return people.some(p => [...statusFilters].some(status => personMatchesStatus(p, status)));
+  }
+
+  function invitationMatchesStatusFilter(g) {
+    if (!statusFilters.size) return true;
+    const selectedAdultGroups = [...groupFilters].filter(key => key !== CHICOS_KEY);
+    const wantsChicos = groupFilters.has(CHICOS_KEY);
+    if (!groupFilters.size) return peopleMatchingActiveStatuses(peopleOf(g));
+    const adultMatch = selectedAdultGroups.includes(groupKeyOf(g))
+      && peopleMatchingActiveStatuses(peopleOf(g).filter(isAdult));
+    const childMatch = wantsChicos && peopleMatchingActiveStatuses(childrenOf(g));
+    return adultMatch || childMatch;
   }
 
   function getFiltered() {
@@ -1278,10 +1303,9 @@
         (g.email || '').toLowerCase().includes(q) ||
         (g.group_name || '').toLowerCase().includes(q) ||
         peopleText.includes(q);
-      const matchStatus = !statusFilters.size || [...statusFilters].some(status => invitationMatchesStatus(g, status));
       const matchSent = !notSentOnly || !g.link_sent_at;
       const matchSide = !sideFilters.size || sideFilters.has(g.side || '');
-      return matchQ && matchStatus && matchSent && matchSide && invitationMatchesGroupFilter(g);
+      return matchQ && matchSent && matchSide && invitationMatchesGroupFilter(g) && invitationMatchesStatusFilter(g);
     });
   }
 
