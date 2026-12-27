@@ -397,6 +397,27 @@
     .contact-text a { color: inherit; text-decoration: none; }
     .contact-text a:hover { text-decoration: underline; color: var(--sage); }
 
+    /* Quick decline button */
+    .quick-decline-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid var(--red);
+      border-radius: 10px;
+      background: white;
+      color: var(--red);
+      cursor: pointer;
+      font-family: var(--font);
+      transition: all .15s;
+      vertical-align: middle;
+      margin-left: 4px;
+      opacity: 0;
+    }
+    tr:hover .quick-decline-btn { opacity: 1; }
+    .quick-decline-btn:hover { background: var(--red); color: white; }
+
     /* Notes */
     .notes-row td {
       padding: 4px 14px 10px 32px;
@@ -747,10 +768,10 @@
 
     const rows = list.map(g => {
       const badge = g.is_attending === true
-        ? '<span class="badge confirmed">✅ Confirma</span>'
+        ? `<span class="badge confirmed">✅ Confirma</span> <button class="quick-decline-btn" onclick="quickDecline('${g.id}')" title="Marcar como No va">× No va</button>`
         : g.is_attending === false
         ? '<span class="badge declined">❌ No va</span>'
-        : '<span class="badge pending">⏳ Sin resp.</span>';
+        : `<span class="badge pending">⏳ Sin resp.</span> <button class="quick-decline-btn" onclick="quickDecline('${g.id}')" title="Marcar como No va">× No va</button>`;
 
       const arrival = g.arrival_day
         ? (() => {
@@ -920,6 +941,19 @@
     }
   }
 
+  // ===== QUICK DECLINE =====
+  async function quickDecline(id) {
+    try {
+      await patchGuest(id, { is_attending: false, updated_at: new Date().toISOString() });
+      const g = guests.find(x => x.id === id);
+      if (g) g.is_attending = false;
+      updateStats();
+      renderTable();
+    } catch (err) {
+      alert(`Error: ${err.message}`);
+    }
+  }
+
   // Submit on Enter in last field
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'add-email') addGuest();
@@ -964,3 +998,4 @@
 </script>
 </body>
 </html>
+
