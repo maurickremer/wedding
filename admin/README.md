@@ -43,13 +43,15 @@ Para sumar a otra persona (por ejemplo Sara), creá otro usuario de Auth. Cualqu
 
 `guests.side` admite `sara`, `mauricio`, `ambos` o `null`.
 
-Grupos normalizados:
+Grupos canónicos (el panel solo ofrece estos valores):
 
-- `Sara's Friend` → `Sara's Friends`
-- `Amigo MBA` / `MBA` → `Amigos MBA`
-- `Amigo Mau` → `Amigos Mau`
-- `Both` → `Amigos de ambos`
-- `Unknown` o vacío → `NULL`
+- `Amigos Ambos` (`side`: `ambos`)
+- `Amigos Mauricio` (`side`: `mauricio`)
+- `Amigos Sara` (`side`: `sara`)
+- `Familia Sara` (`side`: `sara`)
+- `Familia Mauricio` (`side`: `mauricio`)
+
+En **Resumen por grupo**, esas filas cuentan adultos. La fila `Chicos / Hijos` agrupa a todas las personas con `is_child`. En el editor, **+ Agregar hijo / chico** suma un menor a cualquier invitación.
 
 ## 4. Columnas útiles
 
