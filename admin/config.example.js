@@ -1,5 +1,4 @@
-// Copy this file to admin/config.js and set a strong password.
-// config.js is gitignored — the password is never committed to the repo.
-// For production use, enforce access at the server level instead
-// (Netlify password protection, HTTP Basic Auth, etc.).
-window.ADMIN_PASSWORD = 'your-password-here';
+// Admin access now uses Supabase Auth (email + password).
+// Create the user in the Supabase dashboard; do not put passwords in this repo.
+// See admin/README.md.
+

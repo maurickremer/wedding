@@ -41,7 +41,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* ===== PASSWORD GATE ===== */
     #gate {
       position: fixed; inset: 0;
       display: flex; align-items: center; justify-content: center;
@@ -52,7 +51,7 @@
       background: white;
       border-radius: 16px;
       padding: 40px;
-      width: min(320px, 90vw);
+      width: min(360px, 90vw);
       text-align: center;
       box-shadow: 0 20px 60px rgba(0,0,0,.4);
     }
@@ -67,18 +66,10 @@
       font-size: 15px;
       font-family: var(--font);
       outline: none;
-      transition: border-color .2s;
       margin-bottom: 12px;
-      text-align: center;
-      letter-spacing: .1em;
     }
     .gate-input:focus { border-color: var(--sage); }
-    .gate-input.error { border-color: var(--red); animation: shake .3s; }
-    @keyframes shake {
-      0%,100% { transform: translateX(0); }
-      25% { transform: translateX(-8px); }
-      75% { transform: translateX(8px); }
-    }
+    .gate-input.error { border-color: var(--red); }
     .gate-btn {
       width: 100%;
       padding: 12px;
@@ -90,11 +81,9 @@
       font-weight: 600;
       cursor: pointer;
       font-family: var(--font);
-      transition: background .15s;
     }
-    .gate-btn:hover { background: #5a6d4e; }
+    .gate-error { color: var(--red); font-size: 13px; min-height: 18px; margin-bottom: 10px; }
 
-    /* ===== LAYOUT ===== */
     #app { display: none; flex-direction: column; min-height: 100vh; }
     #app.visible { display: flex; }
 
@@ -111,9 +100,10 @@
       z-index: 10;
       box-shadow: var(--shadow);
     }
-    .topbar-title { font-weight: 700; font-size: 16px; letter-spacing: -.3px; }
+    .topbar-title { font-weight: 700; font-size: 16px; }
     .topbar-title span { color: var(--sage); }
     .topbar-right { display: flex; gap: 8px; align-items: center; }
+    .topbar-user { font-size: 12px; color: var(--text-soft); }
 
     .btn {
       padding: 7px 14px;
@@ -124,18 +114,14 @@
       border: 1px solid var(--border);
       background: white;
       font-family: var(--font);
-      transition: background .15s;
-      line-height: 1;
     }
     .btn:hover { background: var(--gray-light); }
     .btn.primary { background: var(--sage); color: white; border-color: var(--sage); }
-    .btn.primary:hover { background: #5a6d4e; }
     .btn.danger { background: var(--red); color: white; border-color: var(--red); }
     .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-    .main { padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
+    .main { padding: 24px; max-width: 1280px; margin: 0 auto; width: 100%; }
 
-    /* ===== URL CONFIG BAR ===== */
     .url-bar {
       background: var(--gold-light);
       border: 1px solid #e8c97b;
@@ -159,13 +145,10 @@
       outline: none;
       min-width: 0;
     }
-    .url-bar input:focus { border-color: var(--sage); }
-    .url-hint { font-size: 11px; color: var(--amber); white-space: nowrap; }
 
-    /* ===== STATS ===== */
     .stats {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 12px;
       margin-bottom: 20px;
     }
@@ -176,9 +159,8 @@
       box-shadow: var(--shadow);
       border-left: 4px solid var(--border);
       cursor: pointer;
-      transition: box-shadow .15s, transform .1s;
     }
-    .stat-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.12); transform: translateY(-1px); }
+    .stat-card.invited { border-left-color: var(--blue); }
     .stat-card.confirmed { border-left-color: var(--sage); }
     .stat-card.declined { border-left-color: var(--red); }
     .stat-card.pending { border-left-color: var(--amber); }
@@ -187,12 +169,39 @@
     .stat-card.confirmed .stat-num { color: var(--sage); }
     .stat-card.declined .stat-num { color: var(--red); }
     .stat-card.pending .stat-num { color: var(--amber); }
-    .stat-card.sent .stat-num { color: var(--blue); }
+    .stat-card.invited .stat-num, .stat-card.sent .stat-num { color: var(--blue); }
     .stat-label { font-size: 12px; color: var(--text-soft); margin-top: 4px; }
     .stat-sub { font-size: 11px; color: var(--gray); margin-top: 2px; }
 
-    /* ===== ADD PANEL ===== */
-    .add-panel {
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .panel {
+      background: white;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .panel h3 {
+      padding: 12px 16px;
+      font-size: 13px;
+      border-bottom: 1px solid var(--border);
+    }
+    .summary-table { width: 100%; border-collapse: collapse; }
+    .summary-table th, .summary-table td {
+      padding: 8px 12px;
+      text-align: right;
+      font-size: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .summary-table th:first-child, .summary-table td:first-child { text-align: left; }
+    .summary-table tbody tr { cursor: pointer; }
+    .summary-table tbody tr:hover td, .summary-table tbody tr.active td { background: var(--sage-light); }
+
+    .add-panel, .edit-panel {
       background: white;
       border-radius: var(--radius);
       box-shadow: var(--shadow);
@@ -205,18 +214,11 @@
       align-items: center;
       justify-content: space-between;
       cursor: pointer;
-      user-select: none;
-      transition: background .15s;
     }
-    .add-header:hover { background: var(--gray-light); }
-    .add-header h3 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-    .add-icon { font-size: 18px; color: var(--gray); transition: transform .2s; line-height: 1; }
+    .add-header h3 { font-size: 14px; font-weight: 600; }
+    .add-icon { font-size: 18px; color: var(--gray); }
     .add-panel.open .add-icon { transform: rotate(45deg); }
-    .add-body {
-      display: none;
-      padding: 16px;
-      border-top: 1px solid var(--border);
-    }
+    .add-body { display: none; padding: 16px; border-top: 1px solid var(--border); }
     .add-panel.open .add-body { display: block; }
     .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
     .form-group { display: flex; flex-direction: column; gap: 5px; }
@@ -227,7 +229,7 @@
       letter-spacing: .06em;
       color: var(--text-soft);
     }
-    .form-group input, .form-group select {
+    .form-group input, .form-group select, .form-group textarea {
       padding: 8px 10px;
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -235,13 +237,17 @@
       font-family: var(--font);
       outline: none;
       background: white;
-      transition: border-color .15s;
     }
-    .form-group input:focus, .form-group select:focus { border-color: var(--sage); }
-    .add-actions { margin-top: 14px; display: flex; align-items: center; gap: 10px; }
-    #add-status { font-size: 13px; color: var(--text-soft); }
+    .people-editor { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .people-editor-row {
+      display: grid;
+      grid-template-columns: 1.6fr 110px 90px 80px 36px;
+      gap: 8px;
+      align-items: center;
+    }
+    .add-actions { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #add-status, #edit-status { font-size: 13px; color: var(--text-soft); }
 
-    /* ===== CONTROLS ===== */
     .controls {
       background: white;
       border-radius: var(--radius);
@@ -262,11 +268,8 @@
       cursor: pointer;
       border: 1px solid var(--border);
       background: white;
-      transition: all .15s;
       font-family: var(--font);
-      line-height: 1.4;
     }
-    .filter-tab:hover { background: var(--gray-light); }
     .filter-tab.active { background: var(--sage); color: white; border-color: var(--sage); }
     .search-wrap { margin-left: auto; }
     .search-input {
@@ -277,12 +280,9 @@
       font-family: var(--font);
       outline: none;
       width: 200px;
-      transition: border-color .15s;
       background: var(--gray-light);
     }
-    .search-input:focus { border-color: var(--sage); background: white; }
 
-    /* ===== TABLE ===== */
     .table-wrap {
       background: white;
       border-radius: var(--radius);
@@ -296,8 +296,6 @@
       color: var(--text-soft);
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      gap: 8px;
     }
     .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
@@ -316,18 +314,25 @@
     td {
       padding: 12px 14px;
       border-top: 1px solid var(--border);
-      vertical-align: middle;
+      vertical-align: top;
     }
-    tr:hover td { background: #FAFAFA; }
-
-    .guest-name { font-weight: 600; font-size: 14px; line-height: 1.3; }
+    .guest-name { font-weight: 600; font-size: 14px; }
     .guest-group { font-size: 11px; color: var(--text-soft); margin-top: 2px; }
-
-    /* Badges */
-    .badge {
+    .people-list { display: flex; flex-direction: column; gap: 4px; }
+    .person-chip {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .person-chip .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--amber);
+    }
+    .person-chip.yes .dot { background: var(--sage); }
+    .person-chip.no .dot { background: var(--red); }
+
+    .badge {
+      display: inline-flex;
       padding: 3px 10px;
       border-radius: 12px;
       font-size: 12px;
@@ -337,24 +342,12 @@
     .badge.confirmed { background: var(--sage-light); color: var(--sage); }
     .badge.declined { background: var(--red-light); color: var(--red); }
     .badge.pending { background: var(--amber-light); color: var(--amber); }
+    .badge.mixed { background: var(--blue-light); color: var(--blue); }
 
-    /* Sent toggle */
     .sent-cell { display: flex; align-items: center; gap: 6px; }
-    .toggle {
-      position: relative;
-      width: 36px;
-      height: 20px;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
+    .toggle { position: relative; width: 36px; height: 20px; cursor: pointer; }
     .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
-    .toggle-slider {
-      position: absolute;
-      inset: 0;
-      background: #D1D5DB;
-      border-radius: 10px;
-      transition: background .2s;
-    }
+    .toggle-slider { position: absolute; inset: 0; background: #D1D5DB; border-radius: 10px; }
     .toggle-slider::after {
       content: '';
       position: absolute;
@@ -362,15 +355,13 @@
       top: 3px; left: 3px;
       background: white;
       border-radius: 50%;
-      transition: transform .2s;
-      box-shadow: 0 1px 3px rgba(0,0,0,.2);
     }
     .toggle input:checked + .toggle-slider { background: var(--blue); }
     .toggle input:checked + .toggle-slider::after { transform: translateX(16px); }
-    .sent-date { font-size: 11px; color: var(--text-soft); white-space: nowrap; }
+    .sent-date { font-size: 11px; color: var(--text-soft); }
 
-    /* Copy button */
-    .copy-btn {
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .copy-btn, .quick-decline-btn, .icon-btn {
       padding: 5px 10px;
       font-size: 12px;
       border: 1px solid var(--border);
@@ -378,47 +369,15 @@
       background: white;
       cursor: pointer;
       font-family: var(--font);
-      transition: all .15s;
-      white-space: nowrap;
     }
-    .copy-btn:hover { background: var(--gray-light); }
+    .quick-decline-btn {
+      border-color: var(--red);
+      color: var(--red);
+      opacity: 1;
+    }
+    .quick-decline-btn:hover { background: var(--red); color: white; }
     .copy-btn.copied { background: var(--sage-light); color: var(--sage); border-color: var(--sage); }
 
-    /* Contact cells */
-    .contact-text {
-      font-size: 13px;
-      color: var(--text-soft);
-      white-space: nowrap;
-      max-width: 160px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: block;
-    }
-    .contact-text a { color: inherit; text-decoration: none; }
-    .contact-text a:hover { text-decoration: underline; color: var(--sage); }
-
-    /* Quick decline button */
-    .quick-decline-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      font-size: 11px;
-      font-weight: 500;
-      border: 1px solid var(--red);
-      border-radius: 10px;
-      background: white;
-      color: var(--red);
-      cursor: pointer;
-      font-family: var(--font);
-      transition: all .15s;
-      vertical-align: middle;
-      margin-left: 4px;
-      opacity: 0;
-    }
-    tr:hover .quick-decline-btn { opacity: 1; }
-    .quick-decline-btn:hover { background: var(--red); color: white; }
-
-    /* Notes */
     .notes-row td {
       padding: 4px 14px 10px 32px;
       font-size: 12px;
@@ -427,123 +386,157 @@
       background: #FAFAFA;
       border-top: none;
     }
+    .empty-state, .loading-state { padding: 56px; text-align: center; color: var(--text-soft); }
+    .hide-d { display: none; }
+    .new-row td { background: var(--sage-light); }
 
-    /* Empty / loading */
-    .empty-state, .loading-state {
-      padding: 56px;
-      text-align: center;
-      color: var(--text-soft);
-      font-size: 15px;
+    .modal-backdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(17,24,39,.45);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
-
-    /* New guest flash */
-    @keyframes flash {
-      0% { background: var(--sage-light); }
-      100% { background: transparent; }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 12px;
+      width: min(760px, 100%);
+      max-height: 90vh;
+      overflow: auto;
+      padding: 20px;
     }
-    .new-row td { animation: flash 2s ease-out; }
+    .modal .form-grid { grid-template-columns: repeat(2, 1fr); }
+    .modal .people-editor-row { grid-template-columns: 1.6fr 120px 90px 100px 36px; }
+    .form-error { color: var(--red); font-size: 13px; min-height: 18px; }
+    .modal h3 { margin-bottom: 12px; }
 
-    /* ===== MOBILE ===== */
+    @media (max-width: 900px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .summary-grid { grid-template-columns: 1fr; }
+      .form-grid, .people-editor-row, .modal .form-grid, .modal .people-editor-row { grid-template-columns: 1fr 1fr; }
+    }
     @media (max-width: 700px) {
       .main { padding: 12px; }
       .topbar { padding: 0 12px; }
-      .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-      .stat-card { padding: 12px 14px; }
-      .stat-num { font-size: 24px; }
-      .form-grid { grid-template-columns: 1fr 1fr; }
-      .url-bar { flex-wrap: wrap; gap: 6px; }
-      .url-hint { display: none; }
+      .search-wrap, .search-input { width: 100%; }
       th.hide-m, td.hide-m { display: none; }
-      .search-wrap { width: 100%; }
-      .search-input { width: 100%; }
-    }
-    @media (max-width: 480px) {
-      .form-grid { grid-template-columns: 1fr; }
+      .hide-d { display: flex; }
+      .sent-date { display: none; }
+      .modal .form-grid,
+      .modal .people-editor-row,
+      .form-grid,
+      .people-editor-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
 
-<!-- PASSWORD GATE -->
 <div id="gate">
   <div class="gate-box">
     <div class="gate-logo">S <span>&</span> M</div>
     <div class="gate-sub">Panel de administración · 2027</div>
-    <input type="password" id="gate-input" class="gate-input" placeholder="Contraseña" autocomplete="current-password">
-    <button class="gate-btn" onclick="checkPassword()">Entrar →</button>
+    <div class="gate-error" id="gate-error"></div>
+    <input type="email" id="gate-email" class="gate-input" placeholder="Email" autocomplete="username">
+    <input type="password" id="gate-password" class="gate-input" placeholder="Contraseña" autocomplete="current-password">
+    <button class="gate-btn" id="gate-btn" onclick="signIn()">Entrar →</button>
   </div>
 </div>
 
-<!-- MAIN APP -->
 <div id="app">
-
-  <!-- TOP BAR -->
   <div class="topbar">
     <div class="topbar-title">S <span>&</span> M · Admin</div>
     <div class="topbar-right">
-      <button class="btn" onclick="exportCSV()" title="Descargar CSV">↓ CSV</button>
-      <button class="btn" onclick="loadGuests()" title="Recargar">↻</button>
-      <button class="btn" onclick="logout()">Salir</button>
+      <span class="topbar-user" id="session-email"></span>
+      <button class="btn" onclick="exportCSV()">↓ CSV</button>
+      <button class="btn" onclick="loadGuests()">↻</button>
+      <button class="btn" onclick="signOut()">Salir</button>
     </div>
   </div>
 
   <div class="main">
-
-    <!-- URL BAR -->
     <div class="url-bar">
       <label>🔗 URL del sitio:</label>
-      <input type="text" id="site-url" value="https://saramauri.vercel.app" placeholder="https://tu-dominio.com" oninput="saveSiteUrl()">
-      <span class="url-hint">Actualizá esto cuando el sitio esté publicado</span>
+      <input type="text" id="site-url" value="https://saramauri.vercel.app" oninput="saveSiteUrl()">
     </div>
 
-    <!-- STATS -->
     <div class="stats">
-      <div class="stat-card confirmed" onclick="setFilterById('confirmed')" title="Ver confirmados">
+      <div class="stat-card invited" onclick="setFilterById('all')">
+        <div class="stat-num" id="stat-invited">—</div>
+        <div class="stat-label">Invitados</div>
+        <div class="stat-sub" id="stat-invited-sub"></div>
+      </div>
+      <div class="stat-card confirmed" onclick="setFilterById('confirmed')">
         <div class="stat-num" id="stat-confirmed">—</div>
-        <div class="stat-label">✅ Confirmados</div>
-        <div class="stat-sub" id="stat-confirmed-people"></div>
+        <div class="stat-label">Confirmados</div>
+        <div class="stat-sub" id="stat-confirmed-sub"></div>
       </div>
-      <div class="stat-card declined" onclick="setFilterById('declined')" title="Ver que no van">
+      <div class="stat-card declined" onclick="setFilterById('declined')">
         <div class="stat-num" id="stat-declined">—</div>
-        <div class="stat-label">❌ No van</div>
-        <div class="stat-sub" id="stat-declined-people"></div>
+        <div class="stat-label">No van</div>
+        <div class="stat-sub" id="stat-declined-sub"></div>
       </div>
-      <div class="stat-card pending" onclick="setFilterById('pending')" title="Ver sin respuesta">
+      <div class="stat-card pending" onclick="setFilterById('pending')">
         <div class="stat-num" id="stat-pending">—</div>
-        <div class="stat-label">⏳ Sin respuesta</div>
+        <div class="stat-label">Pendientes</div>
+        <div class="stat-sub" id="stat-pending-sub"></div>
       </div>
-      <div class="stat-card sent" onclick="setFilterById('not-sent')" title="Ver sin link enviado">
+      <div class="stat-card sent" onclick="setFilterById('not-sent')">
         <div class="stat-num" id="stat-sent">—</div>
-        <div class="stat-label">📤 Links enviados</div>
+        <div class="stat-label">Links enviados</div>
+        <div class="stat-sub" id="stat-sent-sub"></div>
       </div>
     </div>
 
-    <!-- ADD GUEST -->
+    <div class="summary-grid">
+      <div class="panel">
+        <h3>Resumen por lado</h3>
+        <div id="side-summary"></div>
+      </div>
+      <div class="panel">
+        <h3>Resumen por grupo</h3>
+        <div id="group-summary"></div>
+      </div>
+    </div>
+
     <div class="add-panel" id="add-panel">
       <div class="add-header" onclick="toggleAdd()">
-        <h3><span style="color:var(--sage)">＋</span> Agregar invitado</h3>
+        <h3>＋ Agregar invitación</h3>
         <span class="add-icon">＋</span>
       </div>
       <div class="add-body">
         <div class="form-grid">
           <div class="form-group">
-            <label>Nombre *</label>
+            <label>Nombre de la invitación *</label>
             <input type="text" id="add-name" placeholder="Ej: Gonzalo & Camila">
           </div>
           <div class="form-group">
+            <label>Lado</label>
+            <select id="add-side">
+              <option value="">Sin lado</option>
+              <option value="sara">Sara</option>
+              <option value="mauricio">Mauricio</option>
+              <option value="ambos">Ambos</option>
+            </select>
+          </div>
+          <div class="form-group">
             <label>Grupo</label>
-            <input type="text" id="add-group" placeholder="Amigos Argentina">
+            <input type="text" id="add-group" placeholder="Sara's Friends">
           </div>
           <div class="form-group">
             <label>Teléfono</label>
-            <input type="tel" id="add-phone" placeholder="+54 11 ...">
+            <input type="tel" id="add-phone">
           </div>
           <div class="form-group">
             <label>Email</label>
-            <input type="email" id="add-email" placeholder="email@ejemplo.com">
+            <input type="email" id="add-email">
           </div>
         </div>
+        <div class="people-editor" id="add-people"></div>
         <div class="add-actions">
+          <button class="btn" type="button" onclick="addPersonRow('add-people')">+ Persona</button>
           <button class="btn primary" id="add-btn" onclick="addGuest()">Agregar</button>
           <button class="btn" onclick="toggleAdd()">Cancelar</button>
           <span id="add-status"></span>
@@ -551,402 +544,528 @@
       </div>
     </div>
 
-    <!-- FILTERS + SEARCH -->
     <div class="controls">
       <div class="filter-tabs" id="filter-tabs">
         <button class="filter-tab active" data-f="all" onclick="setFilter('all', this)">Todos</button>
-        <button class="filter-tab" data-f="confirmed" onclick="setFilter('confirmed', this)">✅ Confirmados</button>
-        <button class="filter-tab" data-f="declined" onclick="setFilter('declined', this)">❌ No van</button>
-        <button class="filter-tab" data-f="pending" onclick="setFilter('pending', this)">⏳ Sin respuesta</button>
-        <button class="filter-tab" data-f="not-sent" onclick="setFilter('not-sent', this)">📤 No enviados</button>
+        <button class="filter-tab" data-f="confirmed" onclick="setFilter('confirmed', this)">Confirmados</button>
+        <button class="filter-tab" data-f="declined" onclick="setFilter('declined', this)">No van</button>
+        <button class="filter-tab" data-f="pending" onclick="setFilter('pending', this)">Pendientes</button>
+        <button class="filter-tab" data-f="not-sent" onclick="setFilter('not-sent', this)">No enviados</button>
       </div>
       <div class="search-wrap">
-        <input type="search" class="search-input" id="search" placeholder="🔍 Buscar..." oninput="renderTable()">
+        <input type="search" class="search-input" id="search" placeholder="Buscar..." oninput="renderTable()">
       </div>
     </div>
 
-    <!-- TABLE -->
     <div class="table-wrap">
       <div class="table-meta">
         <span id="table-count">Cargando...</span>
         <span id="table-time" style="font-size:11px;"></span>
       </div>
       <div class="table-scroll">
-        <div id="table-body">
-          <div class="loading-state">Cargando invitados...</div>
-        </div>
+        <div id="table-body"><div class="loading-state">Cargando invitados...</div></div>
       </div>
     </div>
+  </div>
+</div>
 
+<div class="modal-backdrop" id="edit-modal">
+  <div class="modal">
+    <h3>Editar invitación</h3>
+    <input type="hidden" id="edit-id">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Nombre</label>
+        <input type="text" id="edit-name">
+      </div>
+      <div class="form-group">
+        <label>Lado</label>
+        <select id="edit-side">
+          <option value="">Sin lado</option>
+          <option value="sara">Sara</option>
+          <option value="mauricio">Mauricio</option>
+          <option value="ambos">Ambos</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Grupo</label>
+        <input type="text" id="edit-group">
+      </div>
+      <div class="form-group">
+        <label>Teléfono</label>
+        <input type="tel" id="edit-phone">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="edit-email">
+      </div>
+      <div class="form-group">
+        <label>Llegada</label>
+        <input type="date" id="edit-arrival">
+      </div>
+    </div>
+    <div class="form-group" style="margin-top:12px;">
+      <label>Notas</label>
+      <textarea id="edit-notes" rows="3"></textarea>
+    </div>
+    <div class="people-editor" id="edit-people"></div>
+    <div class="add-actions">
+      <button class="btn" type="button" onclick="addPersonRow('edit-people')">+ Persona</button>
+      <button class="btn primary" onclick="saveEdit()">Guardar</button>
+      <button class="btn danger" onclick="deleteInvitation()">Eliminar</button>
+      <button class="btn" onclick="closeEdit()">Cancelar</button>
+      <span id="edit-status"></span>
+    </div>
   </div>
 </div>
 
 <script>
   const SUPABASE_URL = 'https://ljtugpmazxzdxpzhtlyd.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxqdHVncG1henh6ZHhwemh0bHlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMDUxMjIsImV4cCI6MjEwMjU4MTEyMn0.tk_Jk5g4Bay0Mq5ibJG9W0AeUcW3rrSnS4brGK8AXts';
-  const ADMIN_PASSWORD = 'peluche';
+  const SESSION_KEY = 'sm_admin_session';
+
+  const SIDE_LABELS = { sara: 'Sara', mauricio: 'Mauricio', ambos: 'Ambos', '': 'Sin lado' };
 
   let guests = [];
   let currentFilter = 'all';
+  let summaryFilter = null;
   let newIds = new Set();
+  let session = null;
 
-  // ===== AUTH =====
-  function checkPassword() {
-    const val = document.getElementById('gate-input').value;
-    if (val === ADMIN_PASSWORD) {
-      document.getElementById('gate').style.display = 'none';
-      document.getElementById('app').classList.add('visible');
-      loadGuests();
-    } else {
-      const inp = document.getElementById('gate-input');
-      inp.classList.add('error');
-      setTimeout(() => inp.classList.remove('error'), 400);
-      inp.value = '';
-      inp.focus();
+  const isLocalMock = () => {
+    const host = location.hostname;
+    return (host === 'localhost' || host === '127.0.0.1')
+      && new URLSearchParams(location.search).get('mock') === '1';
+  };
+
+  const MOCK_GUESTS = [
+    {
+      id: 'g1', token: '11111111-1111-1111-1111-111111111111', name: 'Alex & Adam',
+      group_name: "Sara's Family", side: 'sara', email: 'alex@example.com', phone: '3035550100',
+      is_attending: true, notes: 'Alex: steak', arrival_day: '2027-03-24', link_sent_at: '2026-09-01T00:00:00Z',
+      invitation_people: [
+        { id: 'p1', full_name: 'Alex', is_primary: true, attending: true, is_child: false, sort_order: 0 },
+        { id: 'p2', full_name: 'Adam', is_primary: false, attending: true, is_child: false, sort_order: 1 },
+      ],
+    },
+    {
+      id: 'g2', token: '22222222-2222-2222-2222-222222222222', name: 'Cale & Michelle',
+      group_name: "Sara's Family", side: 'sara', email: '', phone: '',
+      is_attending: true, notes: 'Hijos: Rorey, Declan', arrival_day: null, link_sent_at: null,
+      invitation_people: [
+        { id: 'p3', full_name: 'Cale', is_primary: true, attending: true, is_child: false, sort_order: 0 },
+        { id: 'p4', full_name: 'Michelle', is_primary: false, attending: true, is_child: false, sort_order: 1 },
+        { id: 'p5', full_name: 'Rorey', is_primary: false, attending: false, is_child: true, sort_order: 2 },
+        { id: 'p6', full_name: 'Declan', is_primary: false, attending: null, is_child: true, sort_order: 3 },
+      ],
+    },
+    {
+      id: 'g3', token: '33333333-3333-3333-3333-333333333333', name: 'Lucas & Keren',
+      group_name: 'Amigos Mau', side: 'mauricio', email: '', phone: '',
+      is_attending: false, notes: '', arrival_day: null, link_sent_at: '2026-09-01T00:00:00Z',
+      invitation_people: [
+        { id: 'p7', full_name: 'Lucas', is_primary: true, attending: false, is_child: false, sort_order: 0 },
+        { id: 'p8', full_name: 'Keren', is_primary: false, attending: false, is_child: false, sort_order: 1 },
+      ],
+    },
+    {
+      id: 'g4', token: '44444444-4444-4444-4444-444444444444', name: 'Beto & Flor',
+      group_name: 'Amigos de ambos', side: 'ambos', email: '', phone: '',
+      is_attending: null, notes: '', arrival_day: null, link_sent_at: '2026-09-01T00:00:00Z',
+      invitation_people: [
+        { id: 'p9', full_name: 'Beto', is_primary: true, attending: null, is_child: false, sort_order: 0 },
+        { id: 'p10', full_name: 'Flor', is_primary: false, attending: null, is_child: false, sort_order: 1 },
+      ],
+    },
+  ];
+
+  function saveSession(data) {
+    session = data;
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function loadSession() {
+    try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
+  }
+
+  function clearSession() {
+    session = null;
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+
+  function showApp() {
+    document.getElementById('gate').style.display = 'none';
+    document.getElementById('app').classList.add('visible');
+    document.getElementById('session-email').textContent = session?.email || '';
+    loadGuests();
+  }
+
+  async function signIn() {
+    const email = document.getElementById('gate-email').value.trim();
+    const password = document.getElementById('gate-password').value;
+    const errEl = document.getElementById('gate-error');
+    errEl.textContent = '';
+    if (isLocalMock()) {
+      saveSession({ email: email || 'mock@local', access_token: 'mock' });
+      showApp();
+      return;
+    }
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error_description || data.msg || 'No se pudo iniciar sesión');
+      saveSession({
+        email: data.user?.email || email,
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+      });
+      document.getElementById('gate-password').value = '';
+      showApp();
+    } catch (err) {
+      errEl.textContent = err.message;
+      document.getElementById('gate-password').classList.add('error');
     }
   }
 
-  document.getElementById('gate-input').addEventListener('keydown', e => {
-    if (e.key === 'Enter') checkPassword();
-  });
-
-  function logout() {
-    document.getElementById('gate').style.display = 'flex';
+  async function signOut() {
+    if (!isLocalMock() && session?.access_token) {
+      try {
+        await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+      } catch (e) {}
+    }
+    clearSession();
     document.getElementById('app').classList.remove('visible');
-    document.getElementById('gate-input').value = '';
-    document.getElementById('gate-input').focus();
+    document.getElementById('gate').style.display = 'flex';
   }
 
-  // ===== SITE URL =====
+  document.getElementById('gate-password').addEventListener('keydown', e => {
+    if (e.key === 'Enter') signIn();
+  });
+  document.getElementById('gate-email').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('gate-password').focus();
+  });
+
   function getSiteUrl() {
     return (document.getElementById('site-url').value || 'https://saramauri.vercel.app').replace(/\/$/, '');
   }
-
   function saveSiteUrl() {
-    try { localStorage.setItem('sm_site_url', getSiteUrl()); } catch(e) {}
+    try { localStorage.setItem('sm_site_url', getSiteUrl()); } catch (e) {}
   }
-
-  // Load saved URL
   try {
     const saved = localStorage.getItem('sm_site_url');
     if (saved) document.getElementById('site-url').value = saved;
-  } catch(e) {}
+  } catch (e) {}
 
-  // ===== SUPABASE =====
   function dbHeaders() {
     return {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${session?.access_token || SUPABASE_ANON_KEY}`,
       'Content-Type': 'application/json',
     };
+  }
+
+  function peopleOf(g) {
+    const people = Array.isArray(g.invitation_people) ? [...g.invitation_people] : [];
+    people.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+    if (!people.length) {
+      return [{ full_name: g.name, is_primary: true, attending: g.is_attending, is_child: false, sort_order: 0 }];
+    }
+    return people;
+  }
+
+  function invitationLabel(n) {
+    return `${n} ${n === 1 ? 'invitación' : 'invitaciones'}`;
+  }
+
+  function invitationStatus(g) {
+    const people = peopleOf(g);
+    const yes = people.filter(p => p.attending === true).length;
+    const no = people.filter(p => p.attending === false).length;
+    const pending = people.filter(p => p.attending == null).length;
+    if (yes && (no || pending)) return 'mixed';
+    if (yes) return 'confirmed';
+    if (no && !pending) return 'declined';
+    return 'pending';
   }
 
   async function loadGuests() {
     document.getElementById('table-body').innerHTML = '<div class="loading-state">Cargando...</div>';
     try {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/guests?select=*&order=name`,
-        { headers: dbHeaders() }
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      guests = await res.json();
+      if (isLocalMock()) {
+        guests = structuredClone(MOCK_GUESTS);
+      } else {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/guests?select=*,invitation_people(*)`,
+          { headers: dbHeaders() }
+        );
+        if (res.status === 401) {
+          await signOut();
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        guests = await res.json();
+        guests.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es'));
+      }
       updateStats();
+      renderSummaries();
       renderTable();
       document.getElementById('table-time').textContent =
         `Actualizado ${new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`;
     } catch (err) {
       document.getElementById('table-body').innerHTML =
-        `<div class="loading-state">Error cargando datos: ${err.message}</div>`;
+        `<div class="loading-state">Error cargando datos: ${escHtml(err.message)}</div>`;
     }
   }
 
-  async function patchGuest(id, data) {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/guests?id=eq.${id}`,
-      {
-        method: 'PATCH',
-        headers: { ...dbHeaders(), 'Prefer': 'return=minimal' },
-        body: JSON.stringify(data),
-      }
-    );
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  }
-
-  async function insertGuest(data) {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/guests`,
-      {
-        method: 'POST',
-        headers: { ...dbHeaders(), 'Prefer': 'return=representation' },
-        body: JSON.stringify(data),
-      }
-    );
+  async function rest(path, options = {}) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      ...options,
+      headers: { ...dbHeaders(), ...(options.headers || {}) },
+    });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.message || `HTTP ${res.status}`);
     }
-    return (await res.json())[0];
+    if (res.status === 204) return null;
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
   }
 
-  // ===== STATS =====
-  // Rough headcount: "&" in the name means the invitation is for 2 people
-  // (e.g. "Alex & Adam"), plus anyone added via the RSVP's "+ Agregar persona".
-  // Not 100% accurate (a guest can double-count if they add a plus-one who's
-  // already implied by the "&" name), but good enough for a quick estimate.
-  function estimatePartySize(g) {
-    const base = g.name.includes('&') ? 2 : 1;
-    let extra = 0;
-    if (g.plus_one_name) {
-      try {
-        const arr = JSON.parse(g.plus_one_name);
-        extra = Array.isArray(arr) ? arr.length : 1;
-      } catch { extra = 1; }
-    }
-    return base + extra;
+  function countPeople(list) {
+    return list.reduce((acc, g) => {
+      peopleOf(g).forEach(p => {
+        acc.total += 1;
+        if (p.attending === true) acc.confirmed += 1;
+        else if (p.attending === false) acc.declined += 1;
+        else acc.pending += 1;
+      });
+      return acc;
+    }, { total: 0, confirmed: 0, declined: 0, pending: 0 });
   }
 
   function updateStats() {
-    const confirmed = guests.filter(g => g.is_attending === true);
-    const declined = guests.filter(g => g.is_attending === false);
+    const people = countPeople(guests);
+    const confirmedInv = guests.filter(g => invitationStatus(g) === 'confirmed' || invitationStatus(g) === 'mixed').length;
+    const declinedInv = guests.filter(g => invitationStatus(g) === 'declined').length;
+    const pendingInv = guests.filter(g => invitationStatus(g) === 'pending').length;
+    const sent = guests.filter(g => g.link_sent_at).length;
 
-    document.getElementById('stat-confirmed').textContent = confirmed.length;
-    document.getElementById('stat-declined').textContent = declined.length;
-    document.getElementById('stat-pending').textContent =
-      guests.filter(g => g.is_attending === null).length;
-    document.getElementById('stat-sent').textContent =
-      guests.filter(g => g.link_sent_at).length;
-
-    const confirmedPeople = confirmed.reduce((sum, g) => sum + estimatePartySize(g), 0);
-    const declinedPeople = declined.reduce((sum, g) => sum + estimatePartySize(g), 0);
-    document.getElementById('stat-confirmed-people').textContent = `≈ ${confirmedPeople} personas`;
-    document.getElementById('stat-declined-people').textContent = `≈ ${declinedPeople} personas`;
+    document.getElementById('stat-invited').textContent = people.total;
+    document.getElementById('stat-invited-sub').textContent = invitationLabel(guests.length);
+    document.getElementById('stat-confirmed').textContent = people.confirmed;
+    document.getElementById('stat-confirmed-sub').textContent = invitationLabel(confirmedInv);
+    document.getElementById('stat-declined').textContent = people.declined;
+    document.getElementById('stat-declined-sub').textContent = invitationLabel(declinedInv);
+    document.getElementById('stat-pending').textContent = people.pending;
+    document.getElementById('stat-pending-sub').textContent = invitationLabel(pendingInv);
+    document.getElementById('stat-sent').textContent = sent;
+    document.getElementById('stat-sent-sub').textContent = `${guests.length - sent} sin enviar`;
   }
 
-  // ===== FILTER =====
+  function summarizeBy(keyFn) {
+    const map = new Map();
+    guests.forEach(g => {
+      const key = keyFn(g);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(g);
+    });
+    return [...map.entries()].map(([key, list]) => {
+      const people = countPeople(list);
+      return { key, invitations: list.length, ...people };
+    }).sort((a, b) => String(a.key).localeCompare(String(b.key), 'es'));
+  }
+
+  function renderSummaryTable(rows, kind) {
+    const body = rows.map(r => `
+      <tr class="${summaryFilter?.kind === kind && summaryFilter?.key === r.key ? 'active' : ''}"
+          data-kind="${escHtml(kind)}" data-key="${escHtml(r.key)}"
+          onclick="setSummaryFilter(this.dataset.kind, this.dataset.key)">
+        <td>${escHtml(kind === 'side' ? (SIDE_LABELS[r.key] || r.key) : r.key)}</td>
+        <td>${r.invitations}</td>
+        <td>${r.total}</td>
+        <td>${r.confirmed}</td>
+        <td>${r.declined}</td>
+        <td>${r.pending}</td>
+      </tr>`).join('');
+    return `<table class="summary-table">
+      <thead><tr><th>${kind === 'side' ? 'Lado' : 'Grupo'}</th><th>Inv.</th><th>Personas</th><th>Conf.</th><th>No van</th><th>Pend.</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table>`;
+  }
+
+  function renderSummaries() {
+    const sides = summarizeBy(g => g.side || '');
+    const groups = summarizeBy(g => g.group_name || 'Sin grupo');
+    document.getElementById('side-summary').innerHTML = renderSummaryTable(sides, 'side');
+    document.getElementById('group-summary').innerHTML = renderSummaryTable(groups, 'group');
+  }
+
+  function setSummaryFilter(kind, key) {
+    if (summaryFilter && summaryFilter.kind === kind && summaryFilter.key === key) summaryFilter = null;
+    else summaryFilter = { kind, key };
+    renderSummaries();
+    renderTable();
+  }
+
   function setFilter(filter, btn) {
     currentFilter = filter;
     document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
     renderTable();
   }
-
   function setFilterById(filter) {
-    const btn = document.querySelector(`.filter-tab[data-f="${filter}"]`);
-    setFilter(filter, btn);
+    setFilter(filter, document.querySelector(`.filter-tab[data-f="${filter}"]`));
   }
 
   function getFiltered() {
     const q = (document.getElementById('search').value || '').toLowerCase();
     return guests.filter(g => {
+      const peopleText = peopleOf(g).map(p => p.full_name).join(' ').toLowerCase();
       const matchQ = !q ||
         (g.name || '').toLowerCase().includes(q) ||
         (g.phone || '').includes(q) ||
         (g.email || '').toLowerCase().includes(q) ||
-        (g.group_name || '').toLowerCase().includes(q);
-
+        (g.group_name || '').toLowerCase().includes(q) ||
+        peopleText.includes(q);
+      const status = invitationStatus(g);
       let matchF = true;
-      if (currentFilter === 'confirmed') matchF = g.is_attending === true;
-      else if (currentFilter === 'declined') matchF = g.is_attending === false;
-      else if (currentFilter === 'pending') matchF = g.is_attending === null;
+      if (currentFilter === 'confirmed') matchF = status === 'confirmed' || status === 'mixed';
+      else if (currentFilter === 'declined') matchF = status === 'declined';
+      else if (currentFilter === 'pending') matchF = status === 'pending';
       else if (currentFilter === 'not-sent') matchF = !g.link_sent_at;
-
-      return matchQ && matchF;
+      let matchS = true;
+      if (summaryFilter?.kind === 'side') matchS = (g.side || '') === summaryFilter.key;
+      if (summaryFilter?.kind === 'group') matchS = (g.group_name || 'Sin grupo') === summaryFilter.key;
+      return matchQ && matchF && matchS;
     });
   }
 
-  // ===== RENDER TABLE =====
+  function personChip(p) {
+    const cls = p.attending === true ? 'yes' : p.attending === false ? 'no' : '';
+    const label = p.attending === true ? 'va' : p.attending === false ? 'no va' : 'pendiente';
+    const child = p.is_child ? ' · niño/a' : '';
+    return `<div class="person-chip ${cls}"><span class="dot"></span>${escHtml(p.full_name)} · ${label}${child}</div>`;
+  }
+
   function renderTable() {
     const list = getFiltered();
-    document.getElementById('table-count').textContent =
-      `${list.length} invitado${list.length !== 1 ? 's' : ''}`;
-
-    if (list.length === 0) {
-      document.getElementById('table-body').innerHTML =
-        '<div class="empty-state">No hay invitados con este filtro.</div>';
+    document.getElementById('table-count').textContent = invitationLabel(list.length);
+    if (!list.length) {
+      document.getElementById('table-body').innerHTML = '<div class="empty-state">No hay invitados con este filtro.</div>';
       return;
     }
 
     const rows = list.map(g => {
-      const badge = g.is_attending === true
-        ? `<span class="badge confirmed">✅ Confirma</span> <button class="quick-decline-btn" onclick="quickDecline('${g.id}')" title="Marcar como No va">× No va</button>`
-        : g.is_attending === false
-        ? '<span class="badge declined">❌ No va</span>'
-        : `<span class="badge pending">⏳ Sin resp.</span> <button class="quick-decline-btn" onclick="quickDecline('${g.id}')" title="Marcar como No va">× No va</button>`;
-
+      const status = invitationStatus(g);
+      const badge = status === 'confirmed' ? '<span class="badge confirmed">Confirma</span>'
+        : status === 'mixed' ? '<span class="badge mixed">Parcial</span>'
+        : status === 'declined' ? '<span class="badge declined">No va</span>'
+        : '<span class="badge pending">Sin resp.</span>';
+      const declineBtn = status !== 'declined'
+        ? `<button class="quick-decline-btn" onclick="quickDecline('${g.id}')">× No va</button>`
+        : '';
       const arrival = g.arrival_day
-        ? (() => {
-            const d = new Date(g.arrival_day + 'T12:00:00');
-            return d.toLocaleDateString('es-AR', { month: 'short', day: 'numeric' });
-          })()
+        ? new Date(g.arrival_day + 'T12:00:00').toLocaleDateString('es-AR', { month: 'short', day: 'numeric' })
         : '—';
-
       const sentChecked = g.link_sent_at ? 'checked' : '';
       const sentDate = g.link_sent_at
         ? new Date(g.link_sent_at).toLocaleDateString('es-AR', { month: 'short', day: 'numeric' })
         : '';
-
       const isNew = newIds.has(g.id) ? 'new-row' : '';
-
       const notesRow = g.notes
-        ? `<tr class="${isNew}"><td colspan="7" class="notes-row">💬 ${escHtml(g.notes)}</td></tr>`
+        ? `<tr class="${isNew}"><td colspan="8" class="notes-row">💬 ${escHtml(g.notes)}</td></tr>`
         : '';
-
-      const phoneHtml = g.phone
-        ? `<a href="https://wa.me/${g.phone.replace(/[^0-9]/g, '')}" target="_blank" title="WhatsApp">${escHtml(g.phone)}</a>`
-        : '—';
-
-      const emailHtml = g.email
-        ? `<a href="mailto:${escHtml(g.email)}">${escHtml(g.email)}</a>`
-        : '—';
-
       return `
         <tr class="${isNew}" id="row-${g.id}">
           <td>
             <div class="guest-name">${escHtml(g.name)}</div>
-            ${g.group_name ? `<div class="guest-group">${escHtml(g.group_name)}</div>` : ''}
+            <div class="guest-group">${escHtml(SIDE_LABELS[g.side || ''] || 'Sin lado')} · ${escHtml(g.group_name || 'Sin grupo')}</div>
+            <div class="row-actions hide-d" style="margin-top:8px;">
+              <button class="copy-btn" onclick="copyLink('${g.id}', '${g.token}')">Link</button>
+              <button class="icon-btn" onclick="openEdit('${g.id}')">Editar</button>
+            </div>
           </td>
-          <td>${badge}</td>
-          <td class="hide-m"><span class="contact-text">${phoneHtml}</span></td>
-          <td class="hide-m"><span class="contact-text">${emailHtml}</span></td>
-          <td class="hide-m"><span style="font-size:13px;color:var(--text-soft)">${arrival}</span></td>
+          <td><div class="people-list">${peopleOf(g).map(personChip).join('')}</div></td>
+          <td>${badge} ${declineBtn}</td>
+          <td class="hide-m">${escHtml(g.phone || '—')}</td>
+          <td class="hide-m">${escHtml(g.email || '—')}</td>
+          <td class="hide-m">${arrival}</td>
           <td>
             <div class="sent-cell">
-              <label class="toggle" title="${g.link_sent_at ? 'Marcar como no enviado' : 'Marcar como enviado'}">
+              <label class="toggle">
                 <input type="checkbox" ${sentChecked} onchange="toggleSent('${g.id}', this.checked)">
                 <span class="toggle-slider"></span>
               </label>
-              <span class="sent-date" id="sent-date-${g.id}">${sentDate}</span>
+              <span class="sent-date">${sentDate}</span>
             </div>
           </td>
-          <td>
-            <button class="copy-btn" id="copy-${g.id}" onclick="copyLink('${g.id}', '${g.token}')">
-              📋 Link
-            </button>
+          <td class="hide-m">
+            <div class="row-actions">
+              <button class="copy-btn" id="copy-${g.id}" onclick="copyLink('${g.id}', '${g.token}')">Link</button>
+              <button class="icon-btn" onclick="openEdit('${g.id}')">Editar</button>
+            </div>
           </td>
         </tr>
-        ${notesRow}
-      `;
+        ${notesRow}`;
     }).join('');
 
     document.getElementById('table-body').innerHTML = `
       <table>
         <thead>
           <tr>
-            <th>Nombre</th>
+            <th>Invitación</th>
+            <th>Personas</th>
             <th>Estado</th>
             <th class="hide-m">Teléfono</th>
             <th class="hide-m">Email</th>
             <th class="hide-m">Llegada</th>
             <th>Enviado</th>
-            <th>Link</th>
+            <th class="hide-m">Acciones</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
-      </table>
-    `;
+      </table>`;
   }
 
   function escHtml(s) {
-    return String(s)
+    return String(s ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
 
-  // ===== COPY LINK =====
   async function copyLink(id, token) {
     const url = `${getSiteUrl()}/?t=${token}`;
     try {
       await navigator.clipboard.writeText(url);
       const btn = document.getElementById(`copy-${id}`);
-      btn.textContent = '✓ Copiado';
-      btn.classList.add('copied');
-      setTimeout(() => {
-        btn.textContent = '📋 Link';
-        btn.classList.remove('copied');
-      }, 2000);
+      if (btn) {
+        btn.textContent = 'Copiado';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Link'; btn.classList.remove('copied'); }, 2000);
+      }
     } catch {
       prompt('Copiá el link:', url);
     }
   }
 
-  // ===== TOGGLE SENT =====
   async function toggleSent(id, checked) {
     const data = { link_sent_at: checked ? new Date().toISOString() : null };
     try {
-      await patchGuest(id, data);
+      if (!isLocalMock()) await rest(`guests?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(data) });
       const g = guests.find(x => x.id === id);
       if (g) g.link_sent_at = data.link_sent_at;
-      updateStats();
-      const dateSpan = document.getElementById(`sent-date-${id}`);
-      if (dateSpan) {
-        dateSpan.textContent = checked
-          ? new Date().toLocaleDateString('es-AR', { month: 'short', day: 'numeric' })
-          : '';
-      }
-    } catch (err) {
-      alert(`Error: ${err.message}\n\nSi el toggle no funciona, corré:\nALTER TABLE guests ADD COLUMN IF NOT EXISTS link_sent_at TIMESTAMPTZ;`);
-    }
-  }
-
-  // ===== ADD GUEST =====
-  function toggleAdd() {
-    document.getElementById('add-panel').classList.toggle('open');
-  }
-
-  async function addGuest() {
-    const name = document.getElementById('add-name').value.trim();
-    if (!name) {
-      document.getElementById('add-name').focus();
-      return;
-    }
-
-    const btn = document.getElementById('add-btn');
-    const statusEl = document.getElementById('add-status');
-    btn.disabled = true;
-    btn.textContent = 'Guardando...';
-    statusEl.textContent = '';
-
-    try {
-      const newGuest = await insertGuest({
-        name,
-        group_name: document.getElementById('add-group').value.trim() || null,
-        phone: document.getElementById('add-phone').value.trim() || null,
-        email: document.getElementById('add-email').value.trim() || null,
-      });
-
-      newIds.add(newGuest.id);
-      guests.unshift(newGuest);
-      updateStats();
-
-      setFilter('all', document.querySelector('.filter-tab[data-f="all"]'));
-
-      const url = `${getSiteUrl()}/?t=${newGuest.token}`;
-      statusEl.innerHTML = `✅ Listo · <a href="${url}" target="_blank" style="color:var(--sage); text-decoration:underline;">${url}</a>`;
-
-      ['add-name', 'add-group', 'add-phone', 'add-email'].forEach(id => {
-        document.getElementById(id).value = '';
-      });
-
-      setTimeout(() => newIds.delete(newGuest.id), 4000);
-    } catch (err) {
-      statusEl.textContent = `❌ Error: ${err.message}`;
-      if (err.message.includes('42501') || err.message.includes('permission')) {
-        statusEl.textContent += ' — corré GRANT INSERT ON public.guests TO anon; en Supabase';
-      }
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Agregar';
-    }
-  }
-
-  // ===== QUICK DECLINE =====
-  async function quickDecline(id) {
-    try {
-      await patchGuest(id, { is_attending: false, updated_at: new Date().toISOString() });
-      const g = guests.find(x => x.id === id);
-      if (g) g.is_attending = false;
       updateStats();
       renderTable();
     } catch (err) {
@@ -954,48 +1073,271 @@
     }
   }
 
-  // Submit on Enter in last field
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.id === 'add-email') addGuest();
-  });
+  function toggleAdd() {
+    document.getElementById('add-panel').classList.toggle('open');
+    if (!document.getElementById('add-people').children.length) addPersonRow('add-people');
+  }
 
-  // ===== EXPORT CSV =====
+  function addPersonRow(containerId, person = {}) {
+    const wrap = document.getElementById(containerId);
+    const row = document.createElement('div');
+    row.className = 'people-editor-row';
+    row.innerHTML = `
+      <input type="hidden" class="person-id" value="${escHtml(person.id || '')}">
+      <input type="text" class="person-name" placeholder="Nombre completo" value="${escHtml(person.full_name || '')}">
+      <select class="person-attending">
+        <option value="">Pendiente</option>
+        <option value="true" ${person.attending === true ? 'selected' : ''}>Va</option>
+        <option value="false" ${person.attending === false ? 'selected' : ''}>No va</option>
+      </select>
+      <label><input type="checkbox" class="person-child" ${person.is_child ? 'checked' : ''}> Niño/a</label>
+      <label><input type="checkbox" class="person-primary" ${person.is_primary ? 'checked' : ''}> Principal</label>
+      <button type="button" class="icon-btn" onclick="this.parentElement.remove()">✕</button>`;
+    wrap.appendChild(row);
+  }
+
+  function readPeople(containerId) {
+    return [...document.querySelectorAll(`#${containerId} .people-editor-row`)].map((row, idx) => {
+      const attendingVal = row.querySelector('.person-attending').value;
+      return {
+        id: row.querySelector('.person-id').value || null,
+        full_name: row.querySelector('.person-name').value.trim(),
+        attending: attendingVal === '' ? null : attendingVal === 'true',
+        is_child: row.querySelector('.person-child').checked,
+        is_primary: row.querySelector('.person-primary').checked,
+        sort_order: idx,
+      };
+    }).filter(p => p.full_name);
+  }
+
+  async function replacePeople(guestId, people) {
+    if (isLocalMock()) {
+      const g = guests.find(x => x.id === guestId) || MOCK_GUESTS.find(x => x.id === guestId);
+      if (g) g.invitation_people = people.map((p, i) => ({ ...p, id: p.id || `new-${i}` }));
+      return;
+    }
+    await rest(`invitation_people?guest_id=eq.${guestId}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    if (!people.length) return;
+    await rest('invitation_people', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(people.map(p => ({
+        guest_id: guestId,
+        full_name: p.full_name,
+        attending: p.attending,
+        is_child: p.is_child,
+        is_primary: p.is_primary,
+        sort_order: p.sort_order,
+      }))),
+    });
+  }
+
+  async function addGuest() {
+    const name = document.getElementById('add-name').value.trim();
+    const people = readPeople('add-people');
+    if (!name || !people.length) {
+      document.getElementById('add-status').textContent = 'Nombre y al menos una persona son obligatorios.';
+      return;
+    }
+    const btn = document.getElementById('add-btn');
+    btn.disabled = true;
+    try {
+      let newGuest;
+      if (isLocalMock()) {
+        newGuest = {
+          id: `g-${Date.now()}`, token: crypto.randomUUID(), name,
+          group_name: document.getElementById('add-group').value.trim() || null,
+          side: document.getElementById('add-side').value || null,
+          phone: document.getElementById('add-phone').value.trim() || null,
+          email: document.getElementById('add-email').value.trim() || null,
+          is_attending: null, invitation_people: people,
+        };
+      } else {
+        const created = await rest('guests', {
+          method: 'POST',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({
+            name,
+            group_name: document.getElementById('add-group').value.trim() || null,
+            side: document.getElementById('add-side').value || null,
+            phone: document.getElementById('add-phone').value.trim() || null,
+            email: document.getElementById('add-email').value.trim() || null,
+          }),
+        });
+        newGuest = created[0];
+        await replacePeople(newGuest.id, people);
+        newGuest.invitation_people = people;
+      }
+      newIds.add(newGuest.id);
+      guests.unshift(newGuest);
+      updateStats();
+      renderSummaries();
+      renderTable();
+      document.getElementById('add-status').textContent = 'Invitación creada.';
+      ['add-name','add-group','add-phone','add-email'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('add-side').value = '';
+      document.getElementById('add-people').innerHTML = '';
+      addPersonRow('add-people');
+    } catch (err) {
+      document.getElementById('add-status').textContent = `Error: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function openEdit(id) {
+    const g = guests.find(x => x.id === id);
+    if (!g) return;
+    document.getElementById('edit-id').value = g.id;
+    document.getElementById('edit-name').value = g.name || '';
+    document.getElementById('edit-side').value = g.side || '';
+    document.getElementById('edit-group').value = g.group_name || '';
+    document.getElementById('edit-phone').value = g.phone || '';
+    document.getElementById('edit-email').value = g.email || '';
+    document.getElementById('edit-arrival').value = g.arrival_day || '';
+    document.getElementById('edit-notes').value = g.notes || '';
+    document.getElementById('edit-people').innerHTML = '';
+    peopleOf(g).forEach(p => addPersonRow('edit-people', p));
+    document.getElementById('edit-status').textContent = '';
+    document.getElementById('edit-modal').classList.add('open');
+  }
+  function closeEdit() {
+    document.getElementById('edit-modal').classList.remove('open');
+  }
+
+  async function saveEdit() {
+    const id = document.getElementById('edit-id').value;
+    const people = readPeople('edit-people');
+    if (!people.length) {
+      document.getElementById('edit-status').textContent = 'Agregá al menos una persona.';
+      return;
+    }
+    const data = {
+      name: document.getElementById('edit-name').value.trim(),
+      side: document.getElementById('edit-side').value || null,
+      group_name: document.getElementById('edit-group').value.trim() || null,
+      phone: document.getElementById('edit-phone').value.trim() || null,
+      email: document.getElementById('edit-email').value.trim() || null,
+      arrival_day: document.getElementById('edit-arrival').value || null,
+      notes: document.getElementById('edit-notes').value.trim() || null,
+      updated_at: new Date().toISOString(),
+    };
+    try {
+      if (!isLocalMock()) {
+        await rest(`guests?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(data) });
+        await replacePeople(id, people);
+      }
+      const g = guests.find(x => x.id === id);
+      Object.assign(g, data, { invitation_people: people });
+      closeEdit();
+      updateStats();
+      renderSummaries();
+      renderTable();
+    } catch (err) {
+      document.getElementById('edit-status').textContent = err.message;
+    }
+  }
+
+  async function deleteInvitation() {
+    const id = document.getElementById('edit-id').value;
+    const g = guests.find(x => x.id === id);
+    if (!confirm(`¿Eliminar la invitación de ${g?.name || 'este invitado'}? Esta acción no se puede deshacer.`)) return;
+    try {
+      if (!isLocalMock()) await rest(`guests?id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+      guests = guests.filter(x => x.id !== id);
+      closeEdit();
+      updateStats();
+      renderSummaries();
+      renderTable();
+    } catch (err) {
+      document.getElementById('edit-status').textContent = err.message;
+    }
+  }
+
+  async function quickDecline(id) {
+    const g = guests.find(x => x.id === id);
+    if (!g) return;
+    if (!confirm(`¿Marcar a ${g.name} como No va? Se conservan los nombres de todas las personas.`)) return;
+    try {
+      const people = peopleOf(g).map(p => ({ ...p, attending: false }));
+      if (!isLocalMock()) {
+        for (const p of people) {
+          if (!p.id) continue;
+          await rest(`invitation_people?id=eq.${p.id}`, {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({ attending: false }),
+          });
+        }
+        await rest(`guests?id=eq.${id}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ is_attending: false, updated_at: new Date().toISOString() }),
+        });
+      }
+      g.invitation_people = people;
+      g.is_attending = false;
+      updateStats();
+      renderSummaries();
+      renderTable();
+    } catch (err) {
+      alert(`Error: ${err.message}`);
+    }
+  }
+
   function exportCSV() {
     const base = getSiteUrl();
     const now = new Date().toISOString().slice(0, 10);
-    const rows = [['Nombre', 'Grupo', 'Estado', 'Teléfono', 'Email', 'Llegada', 'Link enviado', 'Personalized link']];
-
+    const rows = [[
+      'Invitación', 'Personas', 'Acompañantes', 'Lado', 'Grupo',
+      'Total personas', 'Confirmados', 'No van', 'Pendientes', 'Estado',
+      'Teléfono', 'Email', 'Llegada', 'Link enviado', 'Notas', 'Link',
+    ]];
     guests.forEach(g => {
-      const status = g.is_attending === true ? 'Confirma'
-        : g.is_attending === false ? 'No va' : 'Sin respuesta';
-      const arrival = g.arrival_day || '';
-      const sent = g.link_sent_at
-        ? new Date(g.link_sent_at).toLocaleDateString('es-AR')
-        : '';
+      const people = peopleOf(g);
+      const companions = people.filter(p => !p.is_primary).map(p => p.full_name).join('; ');
+      const counts = countPeople([g]);
+      const status = invitationStatus(g);
       rows.push([
         g.name,
+        people.map(p => `${p.full_name}${p.attending === true ? ' (va)' : p.attending === false ? ' (no va)' : ' (pendiente)'}`).join('; '),
+        companions,
+        SIDE_LABELS[g.side || ''] || 'Sin lado',
         g.group_name || '',
-        status,
+        counts.total,
+        counts.confirmed,
+        counts.declined,
+        counts.pending,
+        status === 'confirmed' ? 'Confirma' : status === 'mixed' ? 'Parcial' : status === 'declined' ? 'No va' : 'Sin respuesta',
         g.phone || '',
         g.email || '',
-        arrival,
-        sent,
+        g.arrival_day || '',
+        g.link_sent_at ? new Date(g.link_sent_at).toLocaleDateString('es-AR') : '',
+        g.notes || '',
         `${base}/?t=${g.token}`,
       ]);
     });
-
-    const csv = rows
-      .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `invitados-sara-mauricio-${now}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
+
+  (async function boot() {
+    if (isLocalMock()) {
+      saveSession({ email: 'mock@local', access_token: 'mock' });
+      showApp();
+      return;
+    }
+    const saved = loadSession();
+    if (saved?.access_token) {
+      session = saved;
+      showApp();
+    }
+  })();
 </script>
 </body>
 </html>
-

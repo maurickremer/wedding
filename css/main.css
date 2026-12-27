@@ -938,6 +938,42 @@ button { cursor: pointer; border: none; background: none; font: inherit; }
   line-height: 1.5;
   margin: 0;
 }
+.invitation-people-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.person-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+}
+.person-name {
+  font-size: 0.92rem;
+  font-weight: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.person-child {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.person-radios { min-width: 180px; }
+.person-name-input { margin-bottom: 0; }
+@media (max-width: 640px) {
+  .person-row { grid-template-columns: 1fr auto; }
+  .person-radios { grid-column: 1 / -1; }
+}
 .guest-row {
   display: flex;
   gap: 0.5rem;

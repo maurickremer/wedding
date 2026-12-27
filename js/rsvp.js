@@ -2,38 +2,87 @@ const SUPABASE_URL = 'https://ljtugpmazxzdxpzhtlyd.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxqdHVncG1henh6ZHhwemh0bHlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMDUxMjIsImV4cCI6MjEwMjU4MTEyMn0.tk_Jk5g4Bay0Mq5ibJG9W0AeUcW3rrSnS4brGK8AXts';
 
 const isConfigured = () => SUPABASE_URL !== 'YOUR_SUPABASE_URL';
+const isLocalMock = () => {
+  const host = window.location.hostname;
+  return (host === 'localhost' || host === '127.0.0.1')
+    && new URLSearchParams(window.location.search).get('mock') === '1';
+};
+
+const MOCK_INVITATION = {
+  id: 'mock-guest',
+  name: 'Alex & Adam',
+  email: 'alex@example.com',
+  phone: '+1 303 555 0100',
+  notes: '',
+  arrival_day: null,
+  is_attending: null,
+  event_selections: {},
+  people: [
+    { id: 'p1', full_name: 'Alex', is_primary: true, attending: null, is_child: false, sort_order: 0 },
+    { id: 'p2', full_name: 'Adam', is_primary: false, attending: null, is_child: false, sort_order: 1 },
+  ],
+};
 
 // ========================
 // SUPABASE REST HELPERS
 // ========================
-async function dbGet(token) {
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/guests?token=eq.${encodeURIComponent(token)}&select=*&limit=1`,
-    { headers: dbHeaders() }
-  );
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const rows = await res.json();
-  return rows[0] || null;
-}
-
-async function dbUpdate(token, data) {
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/guests?token=eq.${encodeURIComponent(token)}`,
-    {
-      method: 'PATCH',
-      headers: { ...dbHeaders(), 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ ...data, updated_at: new Date().toISOString() }),
-    }
-  );
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-}
-
 function dbHeaders() {
   return {
     'apikey': SUPABASE_ANON_KEY,
     'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
     'Content-Type': 'application/json',
   };
+}
+
+async function rpc(fn, body) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: dbHeaders(),
+    body: JSON.stringify(body || {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `HTTP ${res.status}`);
+  }
+  if (res.status === 204) return null;
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+async function dbGet(token) {
+  if (isLocalMock()) return structuredClone(MOCK_INVITATION);
+  return rpc('get_invitation_by_token', { p_token: token });
+}
+
+async function dbSubmit(token, payload) {
+  if (isLocalMock()) {
+    MOCK_INVITATION.email = payload.p_email;
+    MOCK_INVITATION.phone = payload.p_phone;
+    MOCK_INVITATION.notes = payload.p_notes;
+    MOCK_INVITATION.arrival_day = payload.p_arrival_day;
+    MOCK_INVITATION.event_selections = payload.p_event_selections;
+    const existing = new Map(MOCK_INVITATION.people.map(p => [p.id, p]));
+    payload.p_people.forEach((person, idx) => {
+      if (person.id && existing.has(person.id)) {
+        Object.assign(existing.get(person.id), person);
+      } else {
+        MOCK_INVITATION.people.push({
+          id: `new-${idx}-${Date.now()}`,
+          full_name: person.full_name,
+          is_primary: false,
+          attending: person.attending,
+          is_child: !!person.is_child,
+          sort_order: MOCK_INVITATION.people.length,
+        });
+      }
+    });
+    const answers = MOCK_INVITATION.people.map(p => p.attending);
+    MOCK_INVITATION.is_attending = answers.some(v => v === true)
+      ? true
+      : answers.some(v => v == null) ? null : false;
+    return structuredClone(MOCK_INVITATION);
+  }
+  return rpc('submit_rsvp', payload);
 }
 
 // ========================
@@ -89,39 +138,138 @@ const RSVP_EVENTS = {
 };
 
 // ========================
-// EXTRA GUESTS (dynamic list)
+// PEOPLE ON THIS INVITATION
 // ========================
 let extraGuestSeq = 0;
+let invitationPeople = [];
+
+function personGroup(person, idx) {
+  return `person_${person.id || `new_${idx}`}`;
+}
+
+function renderPeopleList() {
+  const list = el('invitation-people-list');
+  if (!list) return;
+  list.innerHTML = invitationPeople.map((person, idx) => {
+    const group = personGroup(person, idx);
+    const yesSel = person.attending === true ? 'selected' : '';
+    const noSel = person.attending === false ? 'selected' : '';
+    const child = person.is_child ? `<span class="person-child">${t('rsvp_child_label')}</span>` : '';
+    const remove = person.is_new
+      ? `<button type="button" class="guest-remove-btn" onclick="removeNewPerson(${idx})" aria-label="Eliminar">✕</button>`
+      : '';
+    const nameField = person.is_new
+      ? `<input class="form-input person-name-input" type="text" value="${escAttr(person.full_name)}"
+           placeholder="${t('rsvp_guest_name_ph')}" oninput="updateNewPersonName(${idx}, this.value)">`
+      : `<div class="person-name">${escHtml(person.full_name)}${child}</div>`;
+    return `
+      <div class="person-row" data-idx="${idx}">
+        ${nameField}
+        <div class="radio-group person-radios">
+          <label class="radio-opt ${yesSel}" data-group="${group}" data-value="yes">
+            <input type="radio" name="${group}" value="yes" ${person.attending === true ? 'checked' : ''}>
+            <span>${t('rsvp_person_yes')}</span>
+          </label>
+          <label class="radio-opt ${noSel}" data-group="${group}" data-value="no">
+            <input type="radio" name="${group}" value="no" ${person.attending === false ? 'checked' : ''}>
+            <span>${t('rsvp_person_no')}</span>
+          </label>
+        </div>
+        ${remove}
+      </div>`;
+  }).join('');
+  initPersonRadios();
+  syncAttendanceUi();
+}
+
+function initPersonRadios() {
+  document.querySelectorAll('#invitation-people-list .radio-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const group = btn.dataset.group;
+      document.querySelectorAll(`#invitation-people-list .radio-opt[data-group="${group}"]`).forEach(b => {
+        b.classList.remove('selected');
+        const input = b.querySelector('input');
+        if (input) input.checked = false;
+      });
+      btn.classList.add('selected');
+      const input = btn.querySelector('input');
+      if (input) input.checked = true;
+      const row = btn.closest('.person-row');
+      const idx = Number(row?.dataset.idx);
+      if (!Number.isNaN(idx) && invitationPeople[idx]) {
+        invitationPeople[idx].attending = btn.dataset.value === 'yes';
+      }
+      const err = el('rsvp-step1-error');
+      if (err && peopleAnswersComplete()) err.classList.add('hidden');
+      syncAttendanceUi();
+    });
+  });
+}
 
 function addExtraGuest(name) {
   extraGuestSeq++;
-  const idx = extraGuestSeq;
-  const list = el('extra-guests-list');
-  if (!list) return;
-  const div = document.createElement('div');
-  div.className = 'guest-row';
-  div.id = `guest-row-${idx}`;
-  div.innerHTML = `
-    <input class="form-input guest-name-input" type="text" value="${name ? name.replace(/"/g,'&quot;') : ''}"
-      placeholder="${t('rsvp_guest_name_ph')}">
-    <button type="button" class="guest-remove-btn" onclick="removeExtraGuest(${idx})" aria-label="Eliminar">✕</button>`;
-  list.appendChild(div);
+  invitationPeople.push({
+    id: null,
+    full_name: name || '',
+    is_primary: false,
+    attending: true,
+    is_child: false,
+    sort_order: invitationPeople.length,
+    is_new: true,
+  });
+  renderPeopleList();
 }
 
-function removeExtraGuest(idx) {
-  const row = el(`guest-row-${idx}`);
-  if (row) row.remove();
+function removeNewPerson(idx) {
+  if (!invitationPeople[idx]?.is_new) return;
+  invitationPeople.splice(idx, 1);
+  renderPeopleList();
 }
 
-function getExtraGuests() {
-  return Array.from(document.querySelectorAll('.guest-name-input'))
-    .map(i => i.value.trim()).filter(Boolean);
+function updateNewPersonName(idx, value) {
+  if (invitationPeople[idx]) invitationPeople[idx].full_name = value;
+  const err = el('rsvp-step1-error');
+  if (err && peopleAnswersComplete()) err.classList.add('hidden');
 }
 
-function clearExtraGuests() {
-  const list = el('extra-guests-list');
-  if (list) list.innerHTML = '';
-  extraGuestSeq = 0;
+function peopleAnswersComplete() {
+  return invitationPeople.length > 0 && invitationPeople.every(p => {
+    const named = (p.full_name || '').trim();
+    return named && (p.attending === true || p.attending === false);
+  });
+}
+
+function anyoneAttending() {
+  return invitationPeople.some(p => p.attending === true);
+}
+
+function allDeclined() {
+  return invitationPeople.length > 0 && invitationPeople.every(p => p.attending === false);
+}
+
+function syncAttendanceUi() {
+  const attending = anyoneAttending();
+  const declined = allDeclined();
+  el('plus-one-section')?.classList.toggle('hidden', !attending && !peopleAnswersComplete());
+  el('plus-one-divider')?.classList.toggle('hidden', !attending && !peopleAnswersComplete());
+  el('attendee-fields')?.classList.toggle('hidden', !attending);
+  el('attendee-fields-divider')?.classList.toggle('hidden', !attending);
+  if (declined) {
+    el('plus-one-section')?.classList.add('hidden');
+    el('plus-one-divider')?.classList.add('hidden');
+  }
+  updateStep1ButtonLabel();
+}
+
+function collectPeoplePayload() {
+  return invitationPeople
+    .map(p => ({
+      id: p.id || null,
+      full_name: (p.full_name || '').trim(),
+      attending: p.attending,
+      is_child: !!p.is_child,
+    }))
+    .filter(p => p.full_name);
 }
 
 // ========================
@@ -135,6 +283,18 @@ let currentStep = 1;
 // ELEMENTS
 // ========================
 const el = (id) => document.getElementById(id);
+
+function escHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function escAttr(s) {
+  return escHtml(s).replace(/'/g, '&#39;');
+}
 
 function showState(state) {
   ['rsvp-loading','rsvp-no-token','rsvp-form-wrap','rsvp-success','rsvp-declined'].forEach(id => {
@@ -166,35 +326,18 @@ function goToStep(step) {
 // ========================
 function initRadios() {
   document.querySelectorAll('.radio-opt').forEach(btn => {
+    if (btn.closest('#invitation-people-list')) return;
     btn.addEventListener('click', () => {
       const group = btn.dataset.group;
       document.querySelectorAll(`.radio-opt[data-group="${group}"]`).forEach(b => {
         b.classList.remove('selected');
-        b.querySelector('input').checked = false;
+        const input = b.querySelector('input');
+        if (input) input.checked = false;
       });
       btn.classList.add('selected');
-      btn.querySelector('input').checked = true;
-
-      if (group === 'attending') {
-        const isYes = btn.dataset.value === 'yes';
-        el('plus-one-section').classList.toggle('hidden', !isYes);
-        el('plus-one-divider').classList.toggle('hidden', !isYes);
-        el('attendee-fields').classList.toggle('hidden', !isYes);
-        el('attendee-fields-divider').classList.toggle('hidden', !isYes);
-        if (!isYes) clearExtraGuests();
-        updateStep1ButtonLabel();
-        // Save attendance immediately so it's not lost if the guest abandons
-        // the form before finishing steps 2/3.
-        if (isYes) saveAttendingInBackground();
-      }
+      const input = btn.querySelector('input');
+      if (input) input.checked = true;
     });
-  });
-}
-
-function saveAttendingInBackground() {
-  if (!guestToken) return;
-  dbUpdate(guestToken, { is_attending: true }).catch(err => {
-    console.error('Background attending save failed:', err);
   });
 }
 
@@ -204,10 +347,12 @@ function initEventRadios() {
       const group = btn.dataset.group;
       document.querySelectorAll(`.erc-radios .radio-opt[data-group="${group}"]`).forEach(b => {
         b.classList.remove('selected');
-        b.querySelector('input').checked = false;
+        const input = b.querySelector('input');
+        if (input) input.checked = false;
       });
       btn.classList.add('selected');
-      btn.querySelector('input').checked = true;
+      const input = btn.querySelector('input');
+      if (input) input.checked = true;
     });
   });
 }
@@ -222,12 +367,10 @@ function getRadio(group) {
   return selected ? selected.dataset.value : null;
 }
 
-// Step 1's button submits directly when "can't attend" is selected (no steps 2/3),
-// so its label needs to say "Confirm" instead of "Next" or guests won't click it.
 function updateStep1ButtonLabel() {
   const btn = el('step-next-1');
   if (!btn) return;
-  btn.textContent = getRadio('attending') === 'no' ? t('rsvp_submit') : t('rsvp_next');
+  btn.textContent = allDeclined() ? t('rsvp_submit') : t('rsvp_next');
 }
 
 // ========================
@@ -317,19 +460,16 @@ function prefillForm(guest) {
   if (guest.phone) el('rsvp-phone').value = guest.phone;
   if (guest.notes) el('rsvp-notes').value = guest.notes;
   if (guest.arrival_day) el('rsvp-arrival').value = guest.arrival_day;
-  if (guest.is_attending === true) setRadio('attending', 'yes');
-  if (guest.is_attending === false) setRadio('attending', 'no');
 
-  // Prefill extra guests from plus_one_name (stored as JSON array)
-  clearExtraGuests();
-  if (guest.plus_one_name) {
-    let names = [];
-    try { names = JSON.parse(guest.plus_one_name); if (!Array.isArray(names)) names = [names]; }
-    catch { names = [guest.plus_one_name]; }
-    names.filter(Boolean).forEach(name => addExtraGuest(name));
+  invitationPeople = (guest.people || []).map(p => ({ ...p, is_new: false }));
+  if (!invitationPeople.length) {
+    invitationPeople = [{
+      id: null, full_name: guest.name, is_primary: true,
+      attending: guest.is_attending, is_child: false, sort_order: 0, is_new: false,
+    }];
   }
+  renderPeopleList();
 
-  // Prefill shuttle & accommodation from event_selections._* keys
   const sel = guest.event_selections || {};
   if (sel._shuttle_interest === true) setRadio('shuttle', 'yes');
   else if (sel._shuttle_interest === false) setRadio('shuttle', 'no');
@@ -360,50 +500,54 @@ function showEditForm() {
 // SUBMIT
 // ========================
 async function submitRsvp() {
-  if (!guestToken) return;
+  if (!guestToken && !isLocalMock()) return;
 
-  const submitBtn = el('rsvp-submit-btn');
+  const submitBtn = currentStep === 1 ? el('step-next-1') : el('rsvp-submit-btn');
   if (submitBtn) {
     submitBtn.disabled = true;
     submitBtn.textContent = t('rsvp_saving');
   }
 
-  const attending = getRadio('attending');
-
-  if (attending === null) {
+  if (!peopleAnswersComplete()) {
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.textContent = t('rsvp_submit');
+      updateStep1ButtonLabel();
+    }
+    const err = el('rsvp-step1-error');
+    if (err) {
+      err.textContent = t('rsvp_people_incomplete');
+      err.classList.remove('hidden');
     }
     goToStep(1);
     return;
   }
 
-  const extraGuests = getExtraGuests();
+  const attending = anyoneAttending();
   const shuttleVal = getRadio('shuttle');
   const payload = {
-    is_attending: attending === 'yes' ? true : attending === 'no' ? false : null,
-    plus_one_confirmed: extraGuests.length > 0,
-    plus_one_name: extraGuests.length > 0 ? JSON.stringify(extraGuests) : null,
-    phone: el('rsvp-phone').value.trim() || null,
-    email: el('rsvp-email').value.trim() || null,
-    arrival_day: el('rsvp-arrival').value || null,
-    notes: el('rsvp-notes').value.trim() || null,
-    event_selections: {
+    p_token: guestToken || '00000000-0000-0000-0000-000000000000',
+    p_people: collectPeoplePayload(),
+    p_phone: attending ? (el('rsvp-phone').value.trim() || '') : (guestData?.phone || ''),
+    p_email: attending ? (el('rsvp-email').value.trim() || '') : (guestData?.email || ''),
+    p_arrival_day: attending ? (el('rsvp-arrival').value || null) : (guestData?.arrival_day || null),
+    p_notes: el('rsvp-notes').value.trim() || '',
+    p_event_selections: attending ? {
       ...getEventSelections(),
       _shuttle_interest: shuttleVal === 'yes' ? true : shuttleVal === 'no' ? false : null,
       _accommodation_type: getRadio('accommodation') || null,
-    },
+    } : (guestData?.event_selections || null),
   };
 
   try {
-    await dbUpdate(guestToken, payload);
-    showSuccess(payload.is_attending);
+    const saved = await dbSubmit(guestToken, payload);
+    guestData = saved || guestData;
+    showSuccess(attending);
   } catch (err) {
     console.error('RSVP submit error:', err);
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.textContent = t('rsvp_submit');
+      updateStep1ButtonLabel();
+      if (currentStep === 3) submitBtn.textContent = t('rsvp_submit');
     }
     alert(t('rsvp_error'));
   }
@@ -416,12 +560,12 @@ async function initRsvp() {
   const params = new URLSearchParams(window.location.search);
   const token = params.get('t') || params.get('token');
 
-  if (!token) {
+  if (!token && !isLocalMock()) {
     showState('rsvp-no-token');
     return;
   }
 
-  if (!isConfigured()) {
+  if (!isConfigured() && !isLocalMock()) {
     showState('rsvp-no-token');
     const noToken = el('rsvp-no-token');
     if (noToken) {
@@ -436,8 +580,8 @@ async function initRsvp() {
   showState('rsvp-loading');
 
   try {
-    guestToken = token;
-    guestData = await dbGet(token);
+    guestToken = token || 'mock-token';
+    guestData = await dbGet(guestToken);
 
     if (!guestData) {
       showState('rsvp-no-token');
@@ -474,11 +618,17 @@ async function initRsvp() {
 // INIT STEPPER NAV
 // ========================
 function initRsvpSubmit() {
-  // Step 1 → next
   el('step-next-1')?.addEventListener('click', () => {
-    const attending = getRadio('attending');
-    if (attending === null) return;
-    if (attending === 'no') {
+    const err = el('rsvp-step1-error');
+    if (!peopleAnswersComplete()) {
+      if (err) {
+        err.textContent = t('rsvp_people_incomplete');
+        err.classList.remove('hidden');
+      }
+      return;
+    }
+    if (err) err.classList.add('hidden');
+    if (allDeclined()) {
       submitRsvp();
       return;
     }
@@ -486,20 +636,12 @@ function initRsvpSubmit() {
     goToStep(2);
   });
 
-  // Step 2 → back
   el('step-back-2')?.addEventListener('click', () => goToStep(1));
-
-  // Step 2 → next
   el('step-next-2')?.addEventListener('click', () => goToStep(3));
-
-  // Step 3 → back
   el('step-back-3')?.addEventListener('click', () => goToStep(2));
-
-  // Step 3 → submit
   el('rsvp-submit-btn')?.addEventListener('click', () => submitRsvp());
 }
 
-// Called by setLang to refresh dynamic labels
 function updateRsvpLang() {
   const greeting = el('rsvp-greeting');
   if (greeting && guestData) {
@@ -509,9 +651,9 @@ function updateRsvpLang() {
   const label = el('step-label');
   if (label) label.textContent = t('rsvp_step_of').replace('{n}', currentStep);
 
+  if (invitationPeople.length) renderPeopleList();
   updateStep1ButtonLabel();
 
-  // Re-render event cards if steps 2 or 3 are visible
   const step2 = el('step-2');
   const step3 = el('step-3');
   if ((step2 && !step2.classList.contains('hidden')) || (step3 && !step3.classList.contains('hidden'))) {
