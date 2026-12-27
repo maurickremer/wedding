@@ -15,9 +15,11 @@ jobs:
       - name: Ping Supabase
         run: |
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            "https://ljtugpmazxzdxpzhtlyd.supabase.co/rest/v1/guests?select=count&limit=1" \
+            -X POST "https://ljtugpmazxzdxpzhtlyd.supabase.co/rest/v1/rpc/rsvp_ping" \
             -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d '{}')
           echo "Response status: $STATUS"
           if [ "$STATUS" != "200" ]; then
             echo "Unexpected status $STATUS — project may be paused"

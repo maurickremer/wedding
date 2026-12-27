@@ -1,80 +1,102 @@
-# Admin: Gestión de invitados / Guest Management
+# Admin: gestión de invitados
 
-## Setup inicial de Supabase
+El panel (`/admin`) usa **Supabase Auth** (email + contraseña). Ya no hay una contraseña hardcodeada en el frontend.
 
-1. Creá una cuenta gratuita en [supabase.com](https://supabase.com)
-2. Creá un nuevo proyecto (free tier)
-3. Anotá: **Project URL** y **anon public key** (en Settings → API)
-4. Reemplazá estos valores en `js/rsvp.js`:
-   ```js
-   const SUPABASE_URL = 'https://xxxx.supabase.co';
-   const SUPABASE_ANON_KEY = 'eyJ...';
-   ```
+La página pública de RSVP **no** lee ni escribe la tabla `guests` con la clave anónima. Usa funciones RPC acotadas por el `token` de cada invitación.
 
-## Crear la tabla de invitados
+## 1. Aplicar las migraciones (obligatorio antes de publicar el frontend)
 
-En Supabase → SQL Editor, ejecutá:
+En Supabase → **SQL Editor**, ejecutá estos archivos **en orden**:
 
-```sql
-CREATE TABLE guests (
-  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  token        UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
-  name         TEXT NOT NULL,
-  group_name   TEXT,
-  email        TEXT,
-  phone        TEXT,
-  is_attending BOOLEAN,
-  plus_one_confirmed BOOLEAN,
-  plus_one_name TEXT,
-  arrival_day  DATE,
-  notes        TEXT,
-  updated_at   TIMESTAMPTZ DEFAULT NOW()
-);
+1. `supabase/migrations/20261227180000_schema_invitation_people.sql`  
+   Crea `invitation_people`, agrega `guests.side` y `guests.created_at`, y normaliza grupos.
+2. `supabase/migrations/20261227180100_backfill_invitation_people.sql`  
+   Completa las 85 invitaciones reales (personas, niños, lado y grupo) y borra la fila de prueba `ZZZ-RLS-TEST-DELETE-ME`.
+3. `supabase/migrations/20261227180200_rls_and_rsvp_rpcs.sql`  
+   Cierra el RLS abierto (`anon_read` / `anon_update`), deja lectura/escritura de admin solo para usuarios autenticados, y crea:
+   - `get_invitation_by_token(p_token)`
+   - `submit_rsvp(...)`
+   - `rsvp_ping()` (keep-alive)
 
--- Habilitar acceso anónimo (los tokens son UUIDs indescifrables)
-ALTER TABLE guests ENABLE ROW LEVEL SECURITY;
+Las tres migraciones son idempotentes: se pueden volver a correr sin duplicar personas.
 
-CREATE POLICY "anon_read"   ON guests FOR SELECT TO anon USING (true);
-CREATE POLICY "anon_update" ON guests FOR UPDATE TO anon USING (true) WITH CHECK (true);
+**Importante:** aplicá las migraciones **antes** de mergear el frontend a `main`. Si Vercel publica el sitio nuevo y las RPC todavía no existen, el RSVP no va a poder cargar invitaciones.
+
+## 2. Crear el usuario admin en Supabase Auth
+
+1. En el proyecto **S&K wedding**: **Authentication → Providers → Email**.
+2. Dejá Email habilitado y **desactivá el registro público** (Disable sign ups). Así solo las cuentas que vos crees pueden entrar al panel.
+3. **Authentication → Users → Add user**.
+4. Cargá el email y una contraseña fuerte. Marcá el usuario como confirmado si el dashboard lo pide.
+5. Entrá a `https://saramauri.vercel.app/admin` con ese email y contraseña.
+
+Para sumar a otra persona (por ejemplo Sara), creá otro usuario de Auth. Cualquier usuario autenticado del proyecto puede administrar invitados, así que no dejes el registro público abierto.
+
+## 3. Qué cambia en los datos
+
+| Antes | Ahora |
+| --- | --- |
+| 1 fila en `guests` por invitación | `guests` sigue siendo la invitación; `invitation_people` tiene 1 fila por persona |
+| Headcount estimado con `&` + `plus_one_name` | Headcount = cantidad real de filas en `invitation_people` |
+| Un solo `is_attending` | Cada persona tiene `attending` (`true` / `false` / `null`) |
+| `guests.is_attending` era la única respuesta | Se mantiene como resumen: `true` si al menos una persona va, `false` si todas declinan, `null` si falta respuesta |
+
+`guests.side` admite `sara`, `mauricio`, `ambos` o `null`.
+
+Grupos normalizados:
+
+- `Sara's Friend` → `Sara's Friends`
+- `Amigo MBA` / `MBA` → `Amigos MBA`
+- `Amigo Mau` → `Amigos Mau`
+- `Both` → `Amigos de ambos`
+- `Unknown` o vacío → `NULL`
+
+## 4. Columnas útiles
+
+### `guests`
+
+| Columna | Descripción |
+| --- | --- |
+| `name` | Nombre de la invitación (sobre / link) |
+| `side` | `sara`, `mauricio`, `ambos` o vacío |
+| `group_name` | Grupo normalizado |
+| `token` | UUID del link personal `/?t=TOKEN` |
+| `is_attending` | Resumen de asistencia |
+| `plus_one_name` | Compatibilidad: acompañantes confirmados |
+| `link_sent_at` | Cuándo se marcó el link como enviado |
+| `event_selections` | Eventos, transfer y alojamiento |
+| `created_at` / `updated_at` | Timestamps |
+
+### `invitation_people`
+
+| Columna | Descripción |
+| --- | --- |
+| `guest_id` | Invitación |
+| `full_name` | Nombre de la persona |
+| `is_primary` | Persona principal de la invitación |
+| `attending` | `true`, `false` o `null` |
+| `is_child` | Niño/a |
+| `sort_order` | Orden dentro de la invitación |
+
+## 5. Links personalizados
+
+El panel copia el link de cada invitación:
+
+```
+https://saramauri.vercel.app/?t=TOKEN
 ```
 
-## Cargar invitados
+El RSVP carga solo esa invitación y sus personas. El botón **Sí** del primer paso ya no guarda asistencia: se graba recién al confirmar el formulario.
 
-### Opción A — Importar CSV (más rápido para listas grandes)
-1. Preparar el CSV usando `seed-template.csv` como base
-2. En Supabase → Table Editor → guests → Import Data
-3. Subir el CSV (las columnas `token`, `id`, `updated_at` se generan solas)
+## 6. CSV
 
-### Opción B — Ingresar manualmente
-1. Supabase → Table Editor → guests → Insert Row
-2. Llenar: `name` (requerido), `group_name` (ej: "Familia Kremer")
-3. El `token` se genera automáticamente
+La exportación incluye invitación, personas, acompañantes, lado, grupo, headcount, confirmados, declinados, pendientes, contacto, notas y link.
 
-## Generar links personalizados
+## 7. Desarrollo local
 
-Una vez creados los invitados:
+Serví la carpeta del repo y abrí:
 
-1. En Table Editor, abrí la tabla `guests`
-2. Copiá el `token` de cada invitado
-3. Armá el link: `https://TU-DOMINIO.com/?t=TOKEN`
-4. Envialo por WhatsApp o email
+- RSVP de prueba: `http://localhost:4173/?mock=1`
+- Admin de prueba: `http://localhost:4173/admin/?mock=1`
 
-Ejemplo:
-```
-https://sara-y-mauricio.com/?t=550e8400-e29b-41d4-a716-446655440000
-```
-
-## Ver RSVPs en tiempo real
-
-- Supabase → Table Editor → guests
-- Columnas clave: `is_attending`, `plus_one_confirmed`, `arrival_day`, `updated_at`
-- Podés filtrar, ordenar y exportar a CSV desde ahí
-
-## Columnas del CSV
-
-| Columna | Requerido | Descripción |
-|---------|-----------|-------------|
-| name | ✅ | Nombre tal como aparece en el formulario |
-| group_name | — | Familia o pareja (ej: "Familia Van Velkinburgh") |
-| email | — | Email pre-cargado (pueden editarlo) |
-| phone | — | Celular pre-cargado (pueden editarlo) |
+El modo `mock=1` solo funciona en `localhost` / `127.0.0.1` y no toca Supabase.

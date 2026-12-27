@@ -503,29 +503,20 @@
             <!-- STEP 1: basics -->
             <div id="step-1" class="rsvp-step">
 
-              <!-- Attending -->
+              <!-- Per-person attendance -->
               <div class="form-group">
-                <label class="form-label" data-i18n="rsvp_attending_label">¿Vas a la boda?</label>
-                <div class="radio-group">
-                  <label class="radio-opt" data-group="attending" data-value="yes">
-                    <input type="radio" name="attending" value="yes">
-                    <span data-i18n="rsvp_yes">¡Sí, voy! 🎉</span>
-                  </label>
-                  <label class="radio-opt" data-group="attending" data-value="no">
-                    <input type="radio" name="attending" value="no">
-                    <span data-i18n="rsvp_no">No puedo ir</span>
-                  </label>
-                </div>
+                <label class="form-label" data-i18n="rsvp_attending_label">¿Quiénes van a venir?</label>
+                <p class="form-hint" data-i18n="rsvp_attending_hint">Confirmá o decliná a cada persona de esta invitación.</p>
+                <div id="invitation-people-list" class="invitation-people-list"></div>
               </div>
 
               <hr class="form-divider" id="plus-one-divider">
 
-              <!-- Extra guests (hidden until attending=yes) -->
+              <!-- Extra guests: only for genuinely new companions -->
               <div id="plus-one-section" class="hidden">
                 <div class="form-group">
-                  <label class="form-label" data-i18n="rsvp_extra_guests_label">¿Venís con alguien más?</label>
-                  <p class="form-hint" data-i18n="rsvp_extra_guests_hint">Agregá los nombres de acompañantes o hijos que vienen con vos.</p>
-                  <div id="extra-guests-list"></div>
+                  <label class="form-label" data-i18n="rsvp_extra_guests_label">¿Sumás a alguien más?</label>
+                  <p class="form-hint" data-i18n="rsvp_extra_guests_hint">Usá esto solo para acompañantes o hijos que todavía no aparecen arriba.</p>
                   <button type="button" class="btn-add-guest" onclick="addExtraGuest()">
                     <span data-i18n="rsvp_add_guest">+ Agregar persona</span>
                   </button>
@@ -600,6 +591,7 @@
                   data-i18n-ph="rsvp_notes_ph" placeholder="Celíaco, vegetariano, alergias... (opcional)"></textarea>
               </div>
 
+              <p id="rsvp-step1-error" class="form-hint hidden" style="color:#b42318;"></p>
               <button type="button" id="step-next-1" class="btn-submit" data-i18n="rsvp_next">Siguiente →</button>
             </div>
 
