@@ -392,6 +392,21 @@
     }
     .person-chip.yes .dot { background: var(--sage); }
     .person-chip.no .dot { background: var(--red); }
+    .child-badge {
+      display: inline-flex;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--gold-light);
+      color: var(--amber);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+    .people-editor-row.is-child {
+      background: #FFFBEB;
+      border-radius: 6px;
+      padding: 4px;
+    }
 
     .badge {
       display: inline-flex;
@@ -598,7 +613,8 @@
         </div>
         <div class="people-editor" id="add-people"></div>
         <div class="add-actions">
-          <button class="btn" type="button" onclick="addPersonRow('add-people')">+ Persona</button>
+          <button class="btn" type="button" onclick="addPersonRow('add-people')">+ Agregar persona</button>
+          <button class="btn" type="button" onclick="addChildRow('add-people')">+ Agregar hijo / chico</button>
           <button class="btn primary" id="add-btn" onclick="addGuest()">Agregar</button>
           <button class="btn" onclick="toggleAdd()">Cancelar</button>
           <span id="add-status"></span>
@@ -681,7 +697,8 @@
     </div>
     <div class="people-editor" id="edit-people"></div>
     <div class="add-actions">
-      <button class="btn" type="button" onclick="addPersonRow('edit-people')">+ Persona</button>
+      <button class="btn" type="button" onclick="addPersonRow('edit-people')">+ Agregar persona</button>
+      <button class="btn" type="button" onclick="addChildRow('edit-people')">+ Agregar hijo / chico</button>
       <button class="btn primary" onclick="saveEdit()">Guardar</button>
       <button class="btn danger" onclick="deleteInvitation()">Eliminar</button>
       <button class="btn" onclick="closeEdit()">Cancelar</button>
@@ -706,6 +723,7 @@
   const CANONICAL_GROUP_NAMES = CANONICAL_GROUPS.map(g => g.name);
   const GROUP_TO_SIDE = Object.fromEntries(CANONICAL_GROUPS.map(g => [g.name, g.side]));
   const CHICOS_KEY = 'Chicos';
+  const CHICOS_LABEL = 'Chicos / Hijos';
   const UNGROUPED_KEY = 'Sin grupo';
   const STATUS_LABELS = { confirmed: 'Confirmados', declined: 'No van', pending: 'Pendientes' };
 
@@ -1022,7 +1040,7 @@
     if (guests.some(g => !g.group_name)) {
       options.push(`<option value="${escHtml(UNGROUPED_KEY)}">${escHtml(UNGROUPED_KEY)}</option>`);
     }
-    options.push(`<option value="${escHtml(CHICOS_KEY)}">${escHtml(CHICOS_KEY)}</option>`);
+    options.push(`<option value="${escHtml(CHICOS_KEY)}">${escHtml(CHICOS_LABEL)}</option>`);
     select.innerHTML = options.join('');
     select.value = '';
   }
@@ -1109,7 +1127,9 @@
   function renderSummaryTable(rows, kind) {
     const body = rows.map(r => {
       const rowActive = isSummaryRowActive(kind, r.key);
-      const label = kind === 'side' ? (SIDE_LABELS[r.key] || r.key || 'Sin lado') : r.key;
+      const label = kind === 'side'
+        ? (SIDE_LABELS[r.key] || r.key || 'Sin lado')
+        : (r.key === CHICOS_KEY ? CHICOS_LABEL : r.key);
       const cell = (status, value, extraClass) => {
         const active = status === 'all' ? rowActive && statusFilters.size === 0 : isSummaryStatusActive(kind, r.key, status);
         return `<td class="summary-cell ${extraClass || ''} ${active ? 'cell-active' : ''}"
@@ -1187,7 +1207,7 @@
       chips.push({ kind: 'side', key, label: `Lado: ${SIDE_LABELS[key] || key || 'Sin lado'}` });
     });
     [...groupFilters].forEach(key => {
-      chips.push({ kind: 'group', key, label: key });
+      chips.push({ kind: 'group', key, label: key === CHICOS_KEY ? CHICOS_LABEL : key });
     });
     [...statusFilters].forEach(key => {
       chips.push({ kind: 'status', key, label: STATUS_LABELS[key] || key });
@@ -1197,14 +1217,12 @@
     if (q) chips.push({ kind: 'search', key: q, label: `Buscar: ${q}` });
 
     const filtered = getFiltered();
-    const people = countPeople(filtered);
     document.getElementById('filter-chips').innerHTML = chips.map(chip => `
       <span class="filter-chip">${escHtml(chip.label)}
         <button type="button" title="Quitar filtro" data-kind="${escHtml(chip.kind)}" data-key="${escHtml(chip.key)}"
           onclick="removeFilterChip(this.dataset.kind, this.dataset.key)">×</button>
       </span>`).join('');
-    document.getElementById('filter-count').textContent =
-      `${invitationLabel(filtered.length)} · ${people.total} persona${people.total !== 1 ? 's' : ''}`;
+    document.getElementById('filter-count').textContent = filteredListLabel(filtered);
     bar.classList.toggle('visible', chips.length > 0);
   }
 
@@ -1309,17 +1327,54 @@
     });
   }
 
+  function matchingPeopleOf(g) {
+    let people = peopleOf(g);
+    const selectedAdultGroups = [...groupFilters].filter(key => key !== CHICOS_KEY);
+    const wantsChicos = groupFilters.has(CHICOS_KEY);
+    if (groupFilters.size) {
+      const inAdultGroup = selectedAdultGroups.includes(groupKeyOf(g));
+      if (wantsChicos && !inAdultGroup) people = people.filter(isChild);
+      else if (!wantsChicos && statusFilters.size) people = people.filter(isAdult);
+    }
+    if (statusFilters.size) {
+      people = people.filter(p => [...statusFilters].some(status => personMatchesStatus(p, status)));
+    }
+    return people;
+  }
+
+  function countMatchingPeople(list) {
+    return list.reduce((acc, g) => {
+      matchingPeopleOf(g).forEach(p => addPersonCount(acc, p));
+      return acc;
+    }, emptyCounts());
+  }
+
+  function filteredListLabel(list) {
+    const people = countMatchingPeople(list);
+    const children = list.reduce((sum, g) => sum + matchingPeopleOf(g).filter(isChild).length, 0);
+    let label = `${invitationLabel(list.length)} · ${people.total} persona${people.total !== 1 ? 's' : ''}`;
+    if (children && children !== people.total) label += ` (incl. ${children} chico${children !== 1 ? 's' : ''})`;
+    if (!statusFilters.size && people.total) {
+      const bits = [];
+      if (people.confirmed) bits.push(`${people.confirmed} conf.`);
+      if (people.declined) bits.push(`${people.declined} no van`);
+      if (people.pending) bits.push(`${people.pending} pend.`);
+      if (bits.length > 1) label += ` · ${bits.join(' · ')}`;
+    }
+    return label;
+  }
+
   function personChip(p) {
     const cls = p.attending === true ? 'yes' : p.attending === false ? 'no' : '';
     const label = p.attending === true ? 'va' : p.attending === false ? 'no va' : 'pendiente';
-    const child = p.is_child ? ' · niño/a' : '';
+    const child = p.is_child ? ' <span class="child-badge">Hijo / Chico</span>' : '';
     return `<div class="person-chip ${cls}"><span class="dot"></span>${escHtml(p.full_name)} · ${label}${child}</div>`;
   }
 
   function renderTable() {
     const list = getFiltered();
     renderFilterBar();
-    document.getElementById('table-count').textContent = invitationLabel(list.length);
+    document.getElementById('table-count').textContent = filteredListLabel(list);
     if (!list.length) {
       document.getElementById('table-body').innerHTML = '<div class="empty-state">No hay invitados con este filtro.</div>';
       return;
@@ -1441,19 +1496,24 @@
   function addPersonRow(containerId, person = {}) {
     const wrap = document.getElementById(containerId);
     const row = document.createElement('div');
-    row.className = 'people-editor-row';
+    row.className = `people-editor-row${person.is_child ? ' is-child' : ''}`;
     row.innerHTML = `
       <input type="hidden" class="person-id" value="${escHtml(person.id || '')}">
-      <input type="text" class="person-name" placeholder="Nombre completo" value="${escHtml(person.full_name || '')}">
+      <input type="text" class="person-name" placeholder="${person.is_child ? 'Nombre del hijo / chico' : 'Nombre completo'}" value="${escHtml(person.full_name || '')}">
       <select class="person-attending">
         <option value="">Pendiente</option>
         <option value="true" ${person.attending === true ? 'selected' : ''}>Va</option>
         <option value="false" ${person.attending === false ? 'selected' : ''}>No va</option>
       </select>
-      <label><input type="checkbox" class="person-child" ${person.is_child ? 'checked' : ''}> Niño/a</label>
+      <label><input type="checkbox" class="person-child" ${person.is_child ? 'checked' : ''} onchange="this.closest('.people-editor-row').classList.toggle('is-child', this.checked)"> Hijo / Chico</label>
       <label><input type="checkbox" class="person-primary" ${person.is_primary ? 'checked' : ''}> Principal</label>
       <button type="button" class="icon-btn" onclick="this.parentElement.remove()">✕</button>`;
     wrap.appendChild(row);
+    if (person.is_child && !person.full_name) row.querySelector('.person-name').focus();
+  }
+
+  function addChildRow(containerId) {
+    addPersonRow(containerId, { is_child: true, is_primary: false });
   }
 
   function readPeople(containerId) {

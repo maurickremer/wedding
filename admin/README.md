@@ -51,7 +51,7 @@ Grupos canónicos (el panel solo ofrece estos valores):
 - `Familia Sara` (`side`: `sara`)
 - `Familia Mauricio` (`side`: `mauricio`)
 
-En **Resumen por grupo**, esas filas cuentan adultos. La fila `Chicos` agrupa a todas las personas con `is_child`.
+En **Resumen por grupo**, esas filas cuentan adultos. La fila `Chicos / Hijos` agrupa a todas las personas con `is_child`. En el editor, **+ Agregar hijo / chico** suma un menor a cualquier invitación.
 
 ## 4. Columnas útiles
 
